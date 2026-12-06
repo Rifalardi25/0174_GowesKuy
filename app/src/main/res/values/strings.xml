@@ -7,4 +7,16 @@
     <string name="attention">Perhatian!</string>
     <string name="no">Tidak</string>
     <string name="yes">Ya</string>
+
+    <string name="login_title">Masuk GowesKuy</string>
+    <string name="register_title">Daftar Akun Mahasiswa</string>
+    <string name="nim_label">NIM / Kode Petugas</string>
+    <string name="nama_label">Nama Lengkap</string>
+    <string name="password_label">Kata Sandi</string>
+    <string name="btn_login">Masuk</string>
+    <string name="btn_register">Daftar Akun</string>
+    <string name="logout">Keluar (Logout)</string>
+    <string name="tanya_logout">Apakah Anda yakin ingin keluar dari akun?</string>
+
+    
 </resources>
