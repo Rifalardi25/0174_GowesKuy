@@ -18,5 +18,11 @@
     <string name="logout">Keluar (Logout)</string>
     <string name="tanya_logout">Apakah Anda yakin ingin keluar dari akun?</string>
 
-    
+    <string name="beranda_mahasiswa">Stasiun Sepeda</string>
+    <string name="riwayat_transaksi">Riwayat Transaksi</string>
+    <string name="lapor_kendala">Lapor Kendala</string>
+    <string name="profil_akun">Profil Akun</string>
+    <string name="dasbor_satpam">Dasbor Operasional</string>
+    <string name="kelola_armada">Kelola Armada</string>
+    <string name="kelola_stasiun">Kelola Stasiun</string>
 </resources>
