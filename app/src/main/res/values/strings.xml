@@ -1,4 +1,13 @@
 <resources>
+    <string name="detail_stasiun">Detail Stasiun</string>
+    <string name="buat_laporan">Buat Laporan Kendala</string>
+    <string name="kelola_transaksi">Kelola Transaksi</string>
+    <string name="kelola_laporan">Kelola Laporan</string>
+    <string name="tambah_stasiun">Tambah Stasiun</string>
+    <string name="edit_stasiun">Edit Stasiun</string>
+    <string name="tambah_sepeda">Tambah Sepeda</string>
+    <string name="edit_sepeda">Edit Sepeda</string>
+
     <string name="app_name">GowesKuy</string>
     <string name="back">Kembali</string>
     <string name="retry">Coba Lagi</string>
