@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -740,3 +741,49 @@ fun DialogKonfirmasiGowesKuy(
         }
     )
 }
+
+@Composable
+fun BannerErrorGowesKuy(
+    pesan: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = colorResource(R.color.merah_muda),
+        border = BorderStroke(1.dp, colorResource(R.color.merah_marun).copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                tint = colorResource(R.color.merah_marun),
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = pesan,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorResource(R.color.merah_tua)
+            )
+        }
+    }
+}
+
+@Composable
+fun warnaFieldGowesKuy(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = colorResource(R.color.latar_kartu),
+    unfocusedContainerColor = colorResource(R.color.latar_kartu),
+    focusedBorderColor = colorResource(R.color.hijau_utama),
+    unfocusedBorderColor = colorResource(R.color.garis_pembatas),
+    errorBorderColor = colorResource(R.color.merah_marun),
+    focusedLabelColor = colorResource(R.color.hijau_utama),
+    unfocusedLabelColor = colorResource(R.color.teks_sekunder),
+    errorLabelColor = colorResource(R.color.merah_marun),
+    focusedTextColor = colorResource(R.color.teks_utama),
+    unfocusedTextColor = colorResource(R.color.teks_utama),
+    cursorColor = colorResource(R.color.hijau_utama)
+)
