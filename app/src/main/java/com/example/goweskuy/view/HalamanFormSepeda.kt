@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.StatusSepeda
 import com.example.goweskuy.uicontroller.route.DestinasiEditSepeda
 import com.example.goweskuy.uicontroller.route.DestinasiTambahSepeda
 import com.example.goweskuy.viewmodel.FormSepedaViewModel
@@ -95,6 +96,18 @@ fun HalamanFormSepeda(
     val isMenyimpan = statusSimpan is StatusSimpanForm.Loading
 
     var tampilDialogStasiun by rememberSaveable { mutableStateOf(false) }
+    var stasiunIdAwal by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(uiStateMuat, detail.stasiunId) {
+        if (
+            isModeEdit &&
+            uiStateMuat is UiStateMuatForm.Siap &&
+            stasiunIdAwal == null &&
+            detail.stasiunId > 0
+        ) {
+            stasiunIdAwal = detail.stasiunId
+        }
+    }
 
     LaunchedEffect(uiStateMuat) {
         if (uiStateMuat is UiStateMuatForm.Error && uiStateMuat.isSesiBerakhir) {
@@ -362,12 +375,21 @@ fun HalamanFormSepeda(
                                     KartuPemilihStasiunForm(
                                         stasiunTerpilih = stasiunTerpilih,
                                         namaStasiunCadangan = detail.namaStasiun,
-                                        enabled = !isMenyimpan && daftarStasiun.isNotEmpty(),
+                                        enabled = !isMenyimpan && !isStatusTerkunci && daftarStasiun.isNotEmpty(),
+                                        isTerkunci = isStatusTerkunci,
                                         onClick = {
                                             focusManager.clearFocus()
                                             tampilDialogStasiun = true
                                         }
                                     )
+
+                                    if (isStatusTerkunci) {
+                                        Text(
+                                            text = "Lokasi stasiun tidak dapat dipindahkan secara manual selama unit terikat transaksi aktif.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorResource(R.color.kuning_tua)
+                                        )
+                                    }
                                 }
 
                                 HorizontalDivider(color = colorResource(R.color.garis_pembatas))
@@ -390,8 +412,10 @@ fun HalamanFormSepeda(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             FormSepedaViewModel.OPSI_STATUS_SEPEDA.forEach { opsi ->
-                                                val isTerpilih =
-                                                    detail.statusSepeda.trim().lowercase() == opsi
+                                                val isTerpilih = detail.statusSepeda.trim().equals(
+                                                    opsi,
+                                                    ignoreCase = true
+                                                )
                                                 KartuOpsiStatusSepeda(
                                                     status = opsi,
                                                     terpilih = isTerpilih,
@@ -465,6 +489,7 @@ fun HalamanFormSepeda(
                         DialogPilihStasiunForm(
                             daftarStasiun = daftarStasiun,
                             stasiunIdTerpilih = detail.stasiunId,
+                            stasiunIdAwal = stasiunIdAwal,
                             onPilih = { stasiun ->
                                 viewModel.pilihStasiun(
                                     stasiunId = stasiun.stasiunId,
@@ -486,6 +511,7 @@ private fun KartuPemilihStasiunForm(
     stasiunTerpilih: DataStasiun?,
     namaStasiunCadangan: String,
     enabled: Boolean,
+    isTerkunci: Boolean,
     onClick: () -> Unit
 ) {
     val sudahTerpilih = stasiunTerpilih != null || namaStasiunCadangan.isNotBlank()
@@ -495,14 +521,14 @@ private fun KartuPemilihStasiunForm(
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = if (sudahTerpilih) {
-            colorResource(R.color.hijau_muda).copy(alpha = 0.45f)
-        } else {
-            colorResource(R.color.latar_krem)
+        color = when {
+            isTerkunci -> colorResource(R.color.latar_permukaan_hangat)
+            sudahTerpilih -> colorResource(R.color.hijau_muda).copy(alpha = 0.45f)
+            else -> colorResource(R.color.latar_krem)
         },
         border = BorderStroke(
             width = 1.dp,
-            color = if (sudahTerpilih) {
+            color = if (!isTerkunci && sudahTerpilih) {
                 colorResource(R.color.hijau_utama)
             } else {
                 colorResource(R.color.garis_pembatas)
@@ -518,7 +544,7 @@ private fun KartuPemilihStasiunForm(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (sudahTerpilih) {
+                color = if (!isTerkunci && sudahTerpilih) {
                     colorResource(R.color.hijau_muda)
                 } else {
                     colorResource(R.color.latar_permukaan_hangat)
@@ -527,9 +553,13 @@ private fun KartuPemilihStasiunForm(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Rounded.LocationOn,
+                        imageVector = if (isTerkunci) {
+                            Icons.Rounded.Lock
+                        } else {
+                            Icons.Rounded.LocationOn
+                        },
                         contentDescription = null,
-                        tint = if (sudahTerpilih) {
+                        tint = if (!isTerkunci && sudahTerpilih) {
                             colorResource(R.color.hijau_utama)
                         } else {
                             colorResource(R.color.teks_sekunder)
@@ -544,6 +574,11 @@ private fun KartuPemilihStasiunForm(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (stasiunTerpilih != null) {
+                    val infoSlot = if (stasiunTerpilih.slotKosong > 0) {
+                        "${stasiunTerpilih.slotKosong} slot kosong"
+                    } else {
+                        "Slot penuh"
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -560,7 +595,7 @@ private fun KartuPemilihStasiunForm(
                         BadgeStatusGowesKuy(status = stasiunTerpilih.statusStasiun)
                     }
                     Text(
-                        text = "${stasiunTerpilih.lokasi} • ${stasiunTerpilih.jumlahTersedia}/${stasiunTerpilih.kapasitas} siap",
+                        text = "${stasiunTerpilih.keteranganLokasi} • $infoSlot",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(R.color.teks_sekunder),
                         maxLines = 1,
@@ -576,7 +611,11 @@ private fun KartuPemilihStasiunForm(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Ketuk untuk mengganti titik stasiun penempatan",
+                        text = if (isTerkunci) {
+                            "Stasiun terkunci selama transaksi berlangsung"
+                        } else {
+                            "Ketuk untuk mengganti titik stasiun penempatan"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(R.color.teks_sekunder),
                         maxLines = 1,
@@ -597,11 +636,13 @@ private fun KartuPemilihStasiunForm(
                 }
             }
 
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
-                contentDescription = "Pilih stasiun",
-                tint = colorResource(R.color.teks_sekunder)
-            )
+            if (!isTerkunci) {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Pilih stasiun",
+                    tint = colorResource(R.color.teks_sekunder)
+                )
+            }
         }
     }
 }
@@ -640,7 +681,7 @@ private fun KartuStatusTerkunciTransaksi(statusSaatIni: String) {
                 BadgeStatusGowesKuy(status = statusSaatIni)
             }
             Text(
-                text = "Status sepeda sedang terikat transaksi aktif sehingga tidak dapat diubah manual dari formulir ini. Selesaikan atau batalkan transaksi terkait pada menu Transaksi terlebih dahulu.",
+                text = "Status dan lokasi sepeda sedang terikat transaksi aktif sehingga tidak dapat diubah manual dari formulir ini. Selesaikan atau batalkan transaksi terkait pada menu Transaksi terlebih dahulu.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colorResource(R.color.teks_utama)
             )
@@ -656,7 +697,7 @@ private fun KartuOpsiStatusSepeda(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isTersedia = status.trim().lowercase() == "tersedia"
+    val isTersedia = status.trim().equals(StatusSepeda.TERSEDIA, ignoreCase = true)
     val warnaAksen = if (isTersedia) {
         colorResource(R.color.hijau_utama)
     } else {
@@ -750,6 +791,7 @@ private fun KartuOpsiStatusSepeda(
 private fun DialogPilihStasiunForm(
     daftarStasiun: List<DataStasiun>,
     stasiunIdTerpilih: Int,
+    stasiunIdAwal: Int?,
     onPilih: (DataStasiun) -> Unit,
     onTutup: () -> Unit
 ) {
@@ -760,7 +802,7 @@ private fun DialogPilihStasiunForm(
             true
         } else {
             stasiun.namaStasiun.lowercase().contains(query) ||
-                    stasiun.lokasi.lowercase().contains(query) ||
+                    stasiun.keteranganLokasi.lowercase().contains(query) ||
                     stasiun.statusStasiun.lowercase().contains(query)
         }
     }
@@ -819,14 +861,23 @@ private fun DialogPilihStasiunForm(
                             key = { it.stasiunId }
                         ) { stasiun ->
                             val terpilih = stasiun.stasiunId == stasiunIdTerpilih
+                            val isStasiunAsalUnit = stasiunIdAwal != null &&
+                                    stasiun.stasiunId == stasiunIdAwal
+                            val bisaDipilih = stasiun.slotKosong > 0 || isStasiunAsalUnit || terpilih
+
                             Surface(
-                                onClick = { onPilih(stasiun) },
+                                onClick = {
+                                    if (bisaDipilih) {
+                                        onPilih(stasiun)
+                                    }
+                                },
+                                enabled = bisaDipilih,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (terpilih) {
-                                    colorResource(R.color.hijau_muda)
-                                } else {
-                                    colorResource(R.color.latar_krem)
+                                color = when {
+                                    terpilih -> colorResource(R.color.hijau_muda)
+                                    !bisaDipilih -> colorResource(R.color.latar_permukaan_hangat)
+                                    else -> colorResource(R.color.latar_krem)
                                 },
                                 border = BorderStroke(
                                     width = 1.dp,
@@ -852,16 +903,36 @@ private fun DialogPilihStasiunForm(
                                             text = stasiun.namaStasiun,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = colorResource(R.color.teks_utama),
+                                            color = if (bisaDipilih) {
+                                                colorResource(R.color.teks_utama)
+                                            } else {
+                                                colorResource(R.color.teks_petunjuk)
+                                            },
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${stasiun.lokasi} • ${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap",
+                                            text = stasiun.keteranganLokasi,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colorResource(R.color.teks_sekunder),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (stasiun.slotKosong > 0) {
+                                                "${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap • ${stasiun.slotKosong} slot kosong"
+                                            } else if (isStasiunAsalUnit) {
+                                                "Lokasi saat ini • Slot penuh"
+                                            } else {
+                                                "Slot parkir penuh"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (stasiun.slotKosong > 0) {
+                                                colorResource(R.color.hijau_utama)
+                                            } else {
+                                                colorResource(R.color.merah_marun)
+                                            }
                                         )
                                     }
                                     BadgeStatusGowesKuy(status = stasiun.statusStasiun)
