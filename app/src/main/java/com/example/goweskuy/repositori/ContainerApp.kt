@@ -24,7 +24,7 @@ class DefaultContainerApp(
     private val context: Context
 ) : ContainerApp {
 
-    private val baseUrl = "http://10.0.2.2:3000/api/v1/"
+    private val baseUrl = "http://10.0.2.2/0174_API_GowesKuy/api/v1/"
 
     private val jsonConfig = Json {
         ignoreUnknownKeys = true
