@@ -1,5 +1,6 @@
 package com.example.goweskuy.apiservice
 
+import com.example.goweskuy.modeldata.RequestAjukanKembali
 import com.example.goweskuy.modeldata.RequestLaporan
 import com.example.goweskuy.modeldata.RequestLogin
 import com.example.goweskuy.modeldata.RequestPesanSepeda
@@ -101,7 +102,8 @@ interface ServiceApiGowesKuy {
     // Transaksi pemesanan, peminjaman aktif, dan pengembalian sepeda
     @GET("penyewaan")
     suspend fun getSemuaPenyewaan(
-        @Query("status") status: String? = null
+        @Query("status") status: String? = null,
+        @Query("search") search: String? = null
     ): Response<ResponseListPenyewaan>
 
     @GET("penyewaan/saya")
@@ -118,8 +120,17 @@ interface ServiceApiGowesKuy {
     @PATCH("penyewaan/{id}/batal")
     suspend fun batalkanPesanan(@Path("id") id: Int): Response<ResponseSinglePenyewaan>
 
+    @PATCH("penyewaan/{id}/tolak")
+    suspend fun tolakPesanan(@Path("id") id: Int): Response<ResponseSinglePenyewaan>
+
     @PATCH("penyewaan/{id}/konfirmasi-ambil")
     suspend fun konfirmasiPengambilan(@Path("id") id: Int): Response<ResponseSinglePenyewaan>
+
+    @PATCH("penyewaan/{id}/ajukan-kembali")
+    suspend fun ajukanPengembalian(
+        @Path("id") id: Int,
+        @Body request: RequestAjukanKembali
+    ): Response<ResponseSinglePenyewaan>
 
     @PATCH("penyewaan/{id}/selesai")
     suspend fun selesaikanPenyewaan(
@@ -130,11 +141,14 @@ interface ServiceApiGowesKuy {
     // Pelaporan dan penanganan kendala sepeda
     @GET("laporan")
     suspend fun getSemuaLaporan(
-        @Query("status") status: String? = null
+        @Query("status") status: String? = null,
+        @Query("search") search: String? = null
     ): Response<ResponseListLaporan>
 
     @GET("laporan/saya")
-    suspend fun getLaporanSaya(): Response<ResponseListLaporan>
+    suspend fun getLaporanSaya(
+        @Query("status") status: String? = null
+    ): Response<ResponseListLaporan>
 
     @GET("laporan/{id}")
     suspend fun getSatuLaporan(@Path("id") id: Int): Response<ResponseSingleLaporan>
