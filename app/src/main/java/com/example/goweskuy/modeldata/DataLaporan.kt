@@ -13,16 +13,12 @@ data class DataLaporan(
     val sepedaId: Int = 0,
     @SerialName("penyewaan_id")
     val penyewaanId: Int? = null,
-    @SerialName("jenis_kendala")
-    val jenisKendala: String = "",
     @SerialName("deskripsi")
     val deskripsi: String = "",
     @SerialName("status_laporan")
-    val statusLaporan: String = "menunggu",
+    val statusLaporan: String = StatusLaporan.BARU,
     @SerialName("dibuat_pada")
     val dibuatPada: String? = null,
-    @SerialName("diperbarui_pada")
-    val diperbaruiPada: String? = null,
     @SerialName("nim")
     val nim: String? = null,
     @SerialName("nama_lengkap")
@@ -31,6 +27,8 @@ data class DataLaporan(
     val kodeSepeda: String? = null,
     @SerialName("merk_sepeda")
     val merkSepeda: String? = null,
+    @SerialName("status_sepeda")
+    val statusSepeda: String? = null,
     @SerialName("nama_stasiun")
     val namaStasiun: String? = null
 )
@@ -41,8 +39,6 @@ data class RequestLaporan(
     val sepedaId: Int,
     @SerialName("penyewaan_id")
     val penyewaanId: Int? = null,
-    @SerialName("jenis_kendala")
-    val jenisKendala: String,
     @SerialName("deskripsi")
     val deskripsi: String
 )
@@ -50,7 +46,9 @@ data class RequestLaporan(
 @Serializable
 data class RequestStatusLaporan(
     @SerialName("status_laporan")
-    val statusLaporan: String
+    val statusLaporan: String,
+    @SerialName("status_sepeda")
+    val statusSepeda: String? = null
 )
 
 @Serializable
@@ -77,7 +75,6 @@ data class DetailLaporan(
     val sepedaId: Int = 0,
     val kodeSepeda: String = "",
     val penyewaanId: Int? = null,
-    val jenisKendala: String = "",
     val deskripsi: String = ""
 )
 
@@ -89,6 +86,5 @@ data class UIStateLaporan(
 fun DetailLaporan.toRequestLaporan(): RequestLaporan = RequestLaporan(
     sepedaId = sepedaId,
     penyewaanId = penyewaanId,
-    jenisKendala = jenisKendala.trim(),
     deskripsi = deskripsi.trim()
 )
