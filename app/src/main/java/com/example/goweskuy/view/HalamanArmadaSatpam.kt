@@ -68,6 +68,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiArmadaSatpam
 import com.example.goweskuy.viewmodel.ArmadaSatpamViewModel
 import com.example.goweskuy.viewmodel.PenyediaViewModel
@@ -153,16 +155,16 @@ fun HalamanArmadaSatpam(
 
     val daftarFilterStatusStasiun = listOf(
         null to "Semua",
-        "buka" to "Buka",
-        "tutup" to "Tutup"
+        StatusStasiun.BUKA to "Buka",
+        StatusStasiun.TUTUP to "Tutup"
     )
 
     val daftarFilterStatusSepeda = listOf(
         null to "Semua",
-        "tersedia" to "Tersedia",
-        "dipesan" to "Dipesan",
-        "dipinjam" to "Dipinjam",
-        "perbaikan" to "Perbaikan"
+        StatusSepeda.TERSEDIA to "Tersedia",
+        StatusSepeda.DIPESAN to "Dipesan",
+        StatusSepeda.DIPINJAM to "Dipinjam",
+        StatusSepeda.PERBAIKAN to "Perbaikan"
     )
 
     val dataSukses = uiState as? UiStateArmadaSatpam.Sukses
@@ -394,7 +396,10 @@ fun HalamanArmadaSatpam(
                                                 color = colorResource(R.color.teks_utama)
                                             )
                                             val jumlahBuka = uiState.daftarStasiun.count {
-                                                it.statusStasiun.trim().lowercase() == "buka"
+                                                it.statusStasiun.trim().equals(
+                                                    StatusStasiun.BUKA,
+                                                    ignoreCase = true
+                                                )
                                             }
                                             Text(
                                                 text = "$jumlahBuka beroperasi",
@@ -498,7 +503,10 @@ fun HalamanArmadaSatpam(
                                                 color = colorResource(R.color.teks_utama)
                                             )
                                             val jumlahTersedia = uiState.daftarSepeda.count {
-                                                it.statusSepeda.trim().lowercase() == "tersedia"
+                                                it.statusSepeda.trim().equals(
+                                                    StatusSepeda.TERSEDIA,
+                                                    ignoreCase = true
+                                                )
                                             }
                                             Text(
                                                 text = "$jumlahTersedia siap pakai",
@@ -544,7 +552,7 @@ fun HalamanArmadaSatpam(
     if (stasiunHapus != null) {
         DialogKonfirmasiGowesKuy(
             judul = "Hapus Stasiun?",
-            pesan = "Stasiun ${stasiunHapus.namaStasiun} (${stasiunHapus.lokasi}) akan dihapus dari daftar armada. Pastikan tidak ada unit sepeda atau transaksi aktif yang masih terikat pada stasiun ini.",
+            pesan = "Stasiun ${stasiunHapus.namaStasiun} (${stasiunHapus.keteranganLokasi}) akan dihapus dari daftar armada. Pastikan tidak ada unit sepeda atau transaksi aktif yang masih terikat pada stasiun ini.",
             teksKonfirmasi = "Ya, Hapus",
             teksBatal = stringResource(R.string.no),
             isDestruktif = true,
@@ -862,7 +870,7 @@ private fun KartuStasiunSatpam(
     onEditClick: () -> Unit,
     onHapusClick: () -> Unit
 ) {
-    val isBuka = stasiun.statusStasiun.trim().lowercase() == "buka"
+    val isBuka = stasiun.statusStasiun.trim().equals(StatusStasiun.BUKA, ignoreCase = true)
     val rasioKetersediaan = if (stasiun.kapasitas > 0) {
         (stasiun.jumlahTersedia.toFloat() / stasiun.kapasitas.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -939,7 +947,7 @@ private fun KartuStasiunSatpam(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = stasiun.lokasi,
+                            text = stasiun.keteranganLokasi,
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.teks_sekunder),
                             maxLines = 2,
@@ -967,9 +975,12 @@ private fun KartuStasiunSatpam(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kapasitas ${stasiun.kapasitas} unit",
+                        text = "Kapasitas ${stasiun.kapasitas} • ${stasiun.slotKosong} slot kosong",
                         style = MaterialTheme.typography.labelSmall,
-                        color = colorResource(R.color.teks_sekunder)
+                        color = colorResource(R.color.teks_sekunder),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${stasiun.jumlahTersedia} tersedia",
@@ -1081,19 +1092,21 @@ private fun KartuSepedaSatpam(
     onEditClick: () -> Unit,
     onHapusClick: () -> Unit
 ) {
-    val statusNormal = sepeda.statusSepeda.trim().lowercase()
-    val warnaLatarIkon = when (statusNormal) {
-        "tersedia" -> colorResource(R.color.hijau_muda)
-        "dipesan" -> colorResource(R.color.kuning_muda)
-        "dipinjam" -> colorResource(R.color.hijau_muda)
-        "perbaikan" -> colorResource(R.color.merah_muda)
+    val statusTrim = sepeda.statusSepeda.trim()
+    val isPerbaikan = statusTrim.equals(StatusSepeda.PERBAIKAN, ignoreCase = true)
+
+    val warnaLatarIkon = when {
+        statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> colorResource(R.color.hijau_muda)
+        statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) -> colorResource(R.color.kuning_muda)
+        statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true) -> colorResource(R.color.hijau_muda)
+        isPerbaikan -> colorResource(R.color.merah_muda)
         else -> colorResource(R.color.latar_permukaan_hangat)
     }
-    val warnaIkon = when (statusNormal) {
-        "tersedia" -> colorResource(R.color.status_tersedia)
-        "dipesan" -> colorResource(R.color.status_dipesan)
-        "dipinjam" -> colorResource(R.color.status_dipinjam)
-        "perbaikan" -> colorResource(R.color.status_perbaikan)
+    val warnaIkon = when {
+        statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> colorResource(R.color.status_tersedia)
+        statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) -> colorResource(R.color.status_dipesan)
+        statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true) -> colorResource(R.color.status_dipinjam)
+        isPerbaikan -> colorResource(R.color.status_perbaikan)
         else -> colorResource(R.color.status_tutup)
     }
 
@@ -1121,7 +1134,7 @@ private fun KartuSepedaSatpam(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (statusNormal == "perbaikan") {
+                            imageVector = if (isPerbaikan) {
                                 Icons.Rounded.Build
                             } else {
                                 Icons.Rounded.PedalBike
@@ -1152,6 +1165,26 @@ private fun KartuSepedaSatpam(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (!sepeda.namaStasiun.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = colorResource(R.color.teks_petunjuk),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = sepeda.namaStasiun,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorResource(R.color.teks_sekunder),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 BadgeStatusGowesKuy(status = sepeda.statusSepeda)
@@ -1256,10 +1289,17 @@ private fun DialogUbahStatusSepeda(
     onSimpan: (statusBaru: String, stasiunId: Int?) -> Unit,
     onTutup: () -> Unit
 ) {
-    val statusSaatIni = sepeda.statusSepeda.trim().lowercase()
+    val statusTrim = sepeda.statusSepeda.trim()
+    val isTerkunciTransaksi = statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) ||
+            statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true)
+
     var statusDipilih by rememberSaveable(sepeda.sepedaId) {
         mutableStateOf(
-            if (statusSaatIni == "perbaikan") "tersedia" else "perbaikan"
+            if (statusTrim.equals(StatusSepeda.PERBAIKAN, ignoreCase = true)) {
+                StatusSepeda.TERSEDIA
+            } else {
+                StatusSepeda.PERBAIKAN
+            }
         )
     }
     var stasiunTujuanId by rememberSaveable(sepeda.sepedaId) {
@@ -1267,8 +1307,8 @@ private fun DialogUbahStatusSepeda(
     }
 
     val daftarOpsiStatus = listOf(
-        "tersedia" to "Tersedia",
-        "perbaikan" to "Perbaikan"
+        StatusSepeda.TERSEDIA to "Tersedia",
+        StatusSepeda.PERBAIKAN to "Perbaikan"
     )
 
     AlertDialog(
@@ -1294,7 +1334,7 @@ private fun DialogUbahStatusSepeda(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (statusSaatIni == "dipesan" || statusSaatIni == "dipinjam") {
+                if (isTerkunciTransaksi) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
@@ -1302,7 +1342,7 @@ private fun DialogUbahStatusSepeda(
                         border = BorderStroke(1.dp, colorResource(R.color.kuning_emas))
                     ) {
                         Text(
-                            text = "Unit ini sedang terikat transaksi aktif. Perubahan status operasional sebaiknya dilakukan setelah transaksi diselesaikan pada menu Transaksi.",
+                            text = "Unit ini sedang terikat transaksi aktif sehingga status dan lokasinya tidak dapat diubah manual. Selesaikan transaksi terkait pada menu Transaksi terlebih dahulu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.teks_utama),
                             modifier = Modifier.padding(10.dp)
@@ -1322,10 +1362,11 @@ private fun DialogUbahStatusSepeda(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         daftarOpsiStatus.forEach { (nilai, label) ->
-                            val terpilih = statusDipilih == nilai
+                            val terpilih = statusDipilih.equals(nilai, ignoreCase = true)
                             FilterChip(
                                 selected = terpilih,
                                 onClick = { statusDipilih = nilai },
+                                enabled = !isTerkunciTransaksi,
                                 modifier = Modifier.weight(1f),
                                 label = {
                                     Text(
@@ -1376,6 +1417,7 @@ private fun DialogUbahStatusSepeda(
                                     judul = "Pertahankan stasiun saat ini",
                                     subjudul = "Hanya perbarui status unit sepeda",
                                     terpilih = stasiunTujuanId == null,
+                                    enabled = !isTerkunciTransaksi,
                                     onClick = { stasiunTujuanId = null }
                                 )
                             }
@@ -1383,10 +1425,19 @@ private fun DialogUbahStatusSepeda(
                                 items = daftarStasiun,
                                 key = { it.stasiunId }
                             ) { stasiun ->
+                                val isStasiunSaatIni = stasiun.stasiunId == sepeda.stasiunId
+                                val bisaDipilih = !isTerkunciTransaksi &&
+                                        (isStasiunSaatIni || stasiun.slotKosong > 0)
+                                val infoSlot = if (stasiun.slotKosong > 0) {
+                                    "${stasiun.slotKosong} slot kosong"
+                                } else {
+                                    "Slot penuh"
+                                }
                                 ItemOpsiStasiunDialog(
                                     judul = stasiun.namaStasiun,
-                                    subjudul = stasiun.lokasi,
+                                    subjudul = "${stasiun.keteranganLokasi} • $infoSlot",
                                     terpilih = stasiunTujuanId == stasiun.stasiunId,
+                                    enabled = bisaDipilih,
                                     onClick = { stasiunTujuanId = stasiun.stasiunId }
                                 )
                             }
@@ -1406,10 +1457,13 @@ private fun DialogUbahStatusSepeda(
         confirmButton = {
             Button(
                 onClick = { onSimpan(statusDipilih, stasiunTujuanId) },
+                enabled = !isTerkunciTransaksi,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorResource(R.color.hijau_utama),
-                    contentColor = colorResource(R.color.white)
+                    contentColor = colorResource(R.color.white),
+                    disabledContainerColor = colorResource(R.color.garis_pembatas),
+                    disabledContentColor = colorResource(R.color.teks_petunjuk)
                 )
             ) {
                 Text(
@@ -1460,7 +1514,7 @@ private fun DialogFilterStasiunSepeda(
                 ) { stasiun ->
                     ItemOpsiStasiunDialog(
                         judul = stasiun.namaStasiun,
-                        subjudul = "${stasiun.lokasi} • ${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap",
+                        subjudul = "${stasiun.keteranganLokasi} • ${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap • ${stasiun.slotKosong} slot kosong",
                         terpilih = stasiunIdTerpilih == stasiun.stasiunId,
                         onClick = { onPilih(stasiun.stasiunId) }
                     )
@@ -1483,16 +1537,18 @@ private fun ItemOpsiStasiunDialog(
     judul: String,
     subjudul: String,
     terpilih: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = if (terpilih) {
-            colorResource(R.color.hijau_muda)
-        } else {
-            colorResource(R.color.latar_krem)
+        color = when {
+            terpilih -> colorResource(R.color.hijau_muda)
+            !enabled -> colorResource(R.color.latar_permukaan_hangat)
+            else -> colorResource(R.color.latar_krem)
         },
         border = BorderStroke(
             width = 1.dp,
@@ -1518,7 +1574,11 @@ private fun ItemOpsiStasiunDialog(
                     text = judul,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = colorResource(R.color.teks_utama),
+                    color = if (enabled) {
+                        colorResource(R.color.teks_utama)
+                    } else {
+                        colorResource(R.color.teks_petunjuk)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
