@@ -54,6 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiDetailStasiun
 import com.example.goweskuy.viewmodel.DetailStasiunViewModel
 import com.example.goweskuy.viewmodel.PenyediaViewModel
@@ -113,10 +115,10 @@ fun HalamanDetailStasiun(
 
     val daftarFilterSepeda = listOf(
         null to "Semua",
-        "tersedia" to "Tersedia",
-        "dipesan" to "Dipesan",
-        "dipinjam" to "Dipinjam",
-        "perbaikan" to "Perbaikan"
+        StatusSepeda.TERSEDIA to "Tersedia",
+        StatusSepeda.DIPESAN to "Dipesan",
+        StatusSepeda.DIPINJAM to "Dipinjam",
+        StatusSepeda.PERBAIKAN to "Perbaikan"
     )
 
     val sepedaKonfirmasi = (uiState as? UiStateDetailStasiun.Sukses)
@@ -166,7 +168,10 @@ fun HalamanDetailStasiun(
             }
 
             is UiStateDetailStasiun.Sukses -> {
-                val isStasiunBuka = uiState.stasiun.statusStasiun.trim().lowercase() == "buka"
+                val isStasiunBuka = uiState.stasiun.statusStasiun.trim().equals(
+                    StatusStasiun.BUKA,
+                    ignoreCase = true
+                )
 
                 LazyColumn(
                     modifier = Modifier
@@ -220,7 +225,7 @@ fun HalamanDetailStasiun(
                     }
 
                     item(key = "filter_sepeda") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -242,6 +247,12 @@ fun HalamanDetailStasiun(
                                 )
                             }
 
+                            KolomPencarianGowesKuy(
+                                nilai = viewModel.kataKunciPencarian,
+                                onNilaiBerubah = { viewModel.ubahKataKunci(it) },
+                                placeholder = "Cari kode atau merk sepeda..."
+                            )
+
                             BarisFilterChipGowesKuy(
                                 daftarOpsi = daftarFilterSepeda,
                                 nilaiTerpilih = viewModel.filterStatusSepeda,
@@ -259,15 +270,16 @@ fun HalamanDetailStasiun(
                                 color = colorResource(R.color.latar_kartu),
                                 border = BorderStroke(1.dp, colorResource(R.color.garis_pembatas))
                             ) {
-                                val adaFilter = viewModel.filterStatusSepeda != null
+                                val adaFilter = viewModel.filterStatusSepeda != null ||
+                                        viewModel.kataKunciPencarian.isNotBlank()
                                 TampilanKosongGowesKuy(
                                     judul = if (adaFilter) {
-                                        "Tidak Ada Unit Sesuai Filter"
+                                        "Tidak Ada Unit Sesuai Pencarian"
                                     } else {
                                         "Belum Ada Sepeda di Stasiun Ini"
                                     },
                                     deskripsi = if (adaFilter) {
-                                        "Belum ada unit sepeda dengan status ${formatLabelStatus(viewModel.filterStatusSepeda.orEmpty())} di stasiun ini."
+                                        "Tidak ditemukan unit sepeda yang sesuai dengan kata kunci atau filter status saat ini."
                                     } else {
                                         "Saat ini belum ada armada sepeda yang ditempatkan di stasiun ini."
                                     },
@@ -276,9 +288,12 @@ fun HalamanDetailStasiun(
                                     } else {
                                         Icons.Rounded.PedalBike
                                     },
-                                    teksTombol = if (adaFilter) "Tampilkan Semua" else null,
+                                    teksTombol = if (adaFilter) "Reset Filter" else null,
                                     onTombolClick = if (adaFilter) {
-                                        { viewModel.ubahFilterStatusSepeda(null) }
+                                        {
+                                            viewModel.ubahKataKunci("")
+                                            viewModel.ubahFilterStatusSepeda(null)
+                                        }
                                     } else {
                                         null
                                     },
@@ -328,7 +343,7 @@ fun HalamanDetailStasiun(
 
 @Composable
 private fun KartuRingkasanStasiunDetail(stasiun: DataStasiun) {
-    val isBuka = stasiun.statusStasiun.trim().lowercase() == "buka"
+    val isBuka = stasiun.statusStasiun.trim().equals(StatusStasiun.BUKA, ignoreCase = true)
     val rasioKetersediaan = if (stasiun.kapasitas > 0) {
         (stasiun.jumlahTersedia.toFloat() / stasiun.kapasitas.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -403,7 +418,7 @@ private fun KartuRingkasanStasiunDetail(stasiun: DataStasiun) {
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = stasiun.lokasi,
+                            text = stasiun.keteranganLokasi,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorResource(R.color.teks_sekunder)
                         )
@@ -443,6 +458,28 @@ private fun KartuRingkasanStasiunDetail(stasiun: DataStasiun) {
                         color = colorResource(R.color.teks_utama)
                     )
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Sisa Slot Parkir",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorResource(R.color.teks_sekunder)
+                    )
+                    Text(
+                        text = "${stasiun.slotKosong} slot kosong",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (stasiun.slotKosong > 0) {
+                            colorResource(R.color.hijau_utama)
+                        } else {
+                            colorResource(R.color.merah_marun)
+                        }
+                    )
+                }
             }
         }
     }
@@ -456,23 +493,23 @@ private fun KartuSepedaMahasiswa(
     isUnitIniDiproses: Boolean,
     onPesanClick: () -> Unit
 ) {
-    val statusNormal = sepeda.statusSepeda.trim().lowercase()
-    val isTersedia = statusNormal == "tersedia"
+    val statusTrim = sepeda.statusSepeda.trim()
+    val isTersedia = statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true)
     val bisaDipesan = isStasiunBuka && isTersedia
 
-    val warnaLatarIkon = when (statusNormal) {
-        "tersedia" -> colorResource(R.color.hijau_muda)
-        "dipesan" -> colorResource(R.color.kuning_muda)
-        "dipinjam" -> colorResource(R.color.hijau_muda)
-        "perbaikan" -> colorResource(R.color.merah_muda)
+    val warnaLatarIkon = when {
+        statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> colorResource(R.color.hijau_muda)
+        statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) -> colorResource(R.color.kuning_muda)
+        statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true) -> colorResource(R.color.hijau_muda)
+        statusTrim.equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> colorResource(R.color.merah_muda)
         else -> colorResource(R.color.latar_permukaan_hangat)
     }
 
-    val warnaIkon = when (statusNormal) {
-        "tersedia" -> colorResource(R.color.status_tersedia)
-        "dipesan" -> colorResource(R.color.status_dipesan)
-        "dipinjam" -> colorResource(R.color.status_dipinjam)
-        "perbaikan" -> colorResource(R.color.status_perbaikan)
+    val warnaIkon = when {
+        statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> colorResource(R.color.status_tersedia)
+        statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) -> colorResource(R.color.status_dipesan)
+        statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true) -> colorResource(R.color.status_dipinjam)
+        statusTrim.equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> colorResource(R.color.status_perbaikan)
         else -> colorResource(R.color.status_tutup)
     }
 
