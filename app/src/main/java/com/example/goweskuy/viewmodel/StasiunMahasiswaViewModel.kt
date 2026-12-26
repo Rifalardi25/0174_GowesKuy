@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.StatusPenyewaan
 import com.example.goweskuy.repositori.HasilApi
 import com.example.goweskuy.repositori.RepositoryGowesKuy
 import com.example.goweskuy.uicontroller.route.DestinasiDetailStasiun
@@ -120,10 +121,10 @@ class BerandaMahasiswaViewModel(
         when (val hasilSewa = repositoryGowesKuy.getPenyewaanSaya()) {
             is HasilApi.Sukses -> {
                 sewaAktif = hasilSewa.data.firstOrNull { sewa ->
-                    val status = sewa.statusPenyewaan.trim().lowercase()
-                    status == "dipesan" ||
-                            status == "dipinjam" ||
-                            status == "menunggu_pengembalian"
+                    val status = sewa.statusPenyewaan.trim()
+                    status.equals(StatusPenyewaan.MENUNGGU_KONFIRMASI, ignoreCase = true) ||
+                            status.equals(StatusPenyewaan.AKTIF, ignoreCase = true) ||
+                            status.equals(StatusPenyewaan.MENUNGGU_PENGEMBALIAN, ignoreCase = true)
                 }
             }
             is HasilApi.Gagal -> {
@@ -145,6 +146,9 @@ class DetailStasiunViewModel(
     var uiStateDetail: UiStateDetailStasiun by mutableStateOf(UiStateDetailStasiun.Loading)
         private set
 
+    var kataKunciPencarian by mutableStateOf("")
+        private set
+
     var filterStatusSepeda by mutableStateOf<String?>(null)
         private set
 
@@ -157,14 +161,22 @@ class DetailStasiunViewModel(
         muatDetailStasiun()
     }
 
-    fun ubahFilterStatusSepeda(status: String?) {
-        filterStatusSepeda = status
-        muatDetailStasiun()
+    fun ubahKataKunci(kataKunci: String) {
+        kataKunciPencarian = kataKunci
+        muatDetailStasiun(pakaiDelay = true)
     }
 
-    fun muatDetailStasiun() {
+    fun ubahFilterStatusSepeda(status: String?) {
+        filterStatusSepeda = status
+        muatDetailStasiun(pakaiDelay = false)
+    }
+
+    fun muatDetailStasiun(pakaiDelay: Boolean = false) {
         jobDetail?.cancel()
         jobDetail = viewModelScope.launch {
+            if (pakaiDelay) {
+                delay(400L)
+            }
             uiStateDetail = UiStateDetailStasiun.Loading
 
             val hasilStasiun = repositoryGowesKuy.getSatuStasiun(stasiunId)
@@ -180,7 +192,8 @@ class DetailStasiunViewModel(
             when (
                 val hasilSepeda = repositoryGowesKuy.getSemuaSepeda(
                     stasiunId = stasiunId,
-                    status = filterStatusSepeda
+                    status = filterStatusSepeda,
+                    search = kataKunciPencarian
                 )
             ) {
                 is HasilApi.Sukses -> {
@@ -209,7 +222,7 @@ class DetailStasiunViewModel(
                     statusPesan = StatusPesanSepeda.Sukses(
                         penyewaan = hasil.data,
                         pesan = hasil.pesan.ifBlank {
-                            "Sepeda berhasil dipesan. Silakan ambil unit di stasiun."
+                            "Pengajuan peminjaman berhasil. Silakan temui petugas di stasiun asal."
                         }
                     )
                     muatDetailStasiun()
