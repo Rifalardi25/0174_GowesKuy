@@ -9,6 +9,7 @@ import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DataStasiun
 import com.example.goweskuy.modeldata.ErrorResponse
+import com.example.goweskuy.modeldata.RequestAjukanKembali
 import com.example.goweskuy.modeldata.RequestLaporan
 import com.example.goweskuy.modeldata.RequestLogin
 import com.example.goweskuy.modeldata.RequestPesanSepeda
@@ -19,6 +20,8 @@ import com.example.goweskuy.modeldata.RequestSepeda
 import com.example.goweskuy.modeldata.RequestStasiun
 import com.example.goweskuy.modeldata.RequestStatusLaporan
 import com.example.goweskuy.modeldata.RequestStatusSepeda
+import com.example.goweskuy.modeldata.StatusPenyewaan
+import com.example.goweskuy.modeldata.StatusSepeda
 import com.example.goweskuy.modeldata.formatDurasi
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -66,20 +69,36 @@ interface RepositoryGowesKuy {
     suspend fun hapusSepeda(id: Int): HasilApi<String>
 
     // Penyewaan
-    suspend fun getSemuaPenyewaan(status: String? = null): HasilApi<List<DataPenyewaan>>
+    suspend fun getSemuaPenyewaan(
+        status: String? = null,
+        search: String? = null
+    ): HasilApi<List<DataPenyewaan>>
     suspend fun getPenyewaanSaya(status: String? = null): HasilApi<List<DataPenyewaan>>
     suspend fun getSatuPenyewaan(id: Int): HasilApi<DataPenyewaan>
     suspend fun pesanSepeda(sepedaId: Int): HasilApi<DataPenyewaan>
     suspend fun batalkanPesanan(id: Int): HasilApi<DataPenyewaan>
+    suspend fun tolakPesanan(id: Int): HasilApi<DataPenyewaan>
     suspend fun konfirmasiPengambilan(id: Int): HasilApi<DataPenyewaan>
-    suspend fun selesaikanPenyewaan(id: Int, stasiunTujuanId: Int): HasilApi<DataPenyewaan>
+    suspend fun ajukanPengembalian(id: Int, stasiunTujuanId: Int): HasilApi<DataPenyewaan>
+    suspend fun selesaikanPenyewaan(
+        id: Int,
+        stasiunTujuanId: Int? = null,
+        kondisiSepeda: String = StatusSepeda.TERSEDIA
+    ): HasilApi<DataPenyewaan>
 
     // Laporan
-    suspend fun getSemuaLaporan(status: String? = null): HasilApi<List<DataLaporan>>
-    suspend fun getLaporanSaya(): HasilApi<List<DataLaporan>>
+    suspend fun getSemuaLaporan(
+        status: String? = null,
+        search: String? = null
+    ): HasilApi<List<DataLaporan>>
+    suspend fun getLaporanSaya(status: String? = null): HasilApi<List<DataLaporan>>
     suspend fun getSatuLaporan(id: Int): HasilApi<DataLaporan>
     suspend fun buatLaporan(request: RequestLaporan): HasilApi<DataLaporan>
-    suspend fun ubahStatusLaporan(id: Int, statusLaporan: String): HasilApi<DataLaporan>
+    suspend fun ubahStatusLaporan(
+        id: Int,
+        statusLaporan: String,
+        statusSepeda: String? = null
+    ): HasilApi<DataLaporan>
 }
 
 class JaringanRepositoryGowesKuy(
@@ -104,6 +123,9 @@ class JaringanRepositoryGowesKuy(
         buktiSewaStorage.cekBerkasAda(penyewaanId)
 
     override fun simpanBuktiSewa(penyewaan: DataPenyewaan): Boolean {
+        if (penyewaan.statusPenyewaan != StatusPenyewaan.SELESAI) {
+            return false
+        }
         return try {
             buktiSewaStorage.simpanBuktiSewa(
                 penyewaanId = penyewaan.penyewaanId,
@@ -112,8 +134,8 @@ class JaringanRepositoryGowesKuy(
                 kodeSepeda = penyewaan.kodeSepeda ?: "-",
                 stasiunAsal = penyewaan.namaStasiunAsal ?: "-",
                 stasiunTujuan = penyewaan.namaStasiunTujuan ?: "-",
-                waktuMulai = penyewaan.waktuMulai ?: "-",
-                waktuSelesai = penyewaan.waktuSelesai ?: "-",
+                waktuMulai = penyewaan.waktuMulai,
+                waktuSelesai = penyewaan.waktuSelesai,
                 durasi = penyewaan.formatDurasi(),
                 statusPenyewaan = penyewaan.statusPenyewaan
             )
@@ -325,10 +347,14 @@ class JaringanRepositoryGowesKuy(
         )
     }
 
-    override suspend fun getSemuaPenyewaan(status: String?): HasilApi<List<DataPenyewaan>> {
+    override suspend fun getSemuaPenyewaan(
+        status: String?,
+        search: String?
+    ): HasilApi<List<DataPenyewaan>> {
         val filterStatus = status?.trim()?.ifBlank { null }
+        val kataKunci = search?.trim()?.ifBlank { null }
         return eksekusiTerautentikasi(
-            panggilApi = { serviceApi.getSemuaPenyewaan(filterStatus) },
+            panggilApi = { serviceApi.getSemuaPenyewaan(filterStatus, kataKunci) },
             prosesSukses = { body -> HasilApi.Sukses(body.data, body.message) }
         )
     }
@@ -383,6 +409,20 @@ class JaringanRepositoryGowesKuy(
         )
     }
 
+    override suspend fun tolakPesanan(id: Int): HasilApi<DataPenyewaan> {
+        return eksekusiTerautentikasi(
+            panggilApi = { serviceApi.tolakPesanan(id) },
+            prosesSukses = { body ->
+                val data = body.data
+                if (data != null) {
+                    HasilApi.Sukses(data, body.message)
+                } else {
+                    HasilApi.Gagal(body.message.ifBlank { "Gagal menolak pengajuan peminjaman." })
+                }
+            }
+        )
+    }
+
     override suspend fun konfirmasiPengambilan(id: Int): HasilApi<DataPenyewaan> {
         return eksekusiTerautentikasi(
             panggilApi = { serviceApi.konfirmasiPengambilan(id) },
@@ -397,13 +437,39 @@ class JaringanRepositoryGowesKuy(
         )
     }
 
-    override suspend fun selesaikanPenyewaan(
+    override suspend fun ajukanPengembalian(
         id: Int,
         stasiunTujuanId: Int
     ): HasilApi<DataPenyewaan> {
         return eksekusiTerautentikasi(
             panggilApi = {
-                serviceApi.selesaikanPenyewaan(id, RequestSelesaiSewa(stasiunTujuanId))
+                serviceApi.ajukanPengembalian(id, RequestAjukanKembali(stasiunTujuanId))
+            },
+            prosesSukses = { body ->
+                val data = body.data
+                if (data != null) {
+                    HasilApi.Sukses(data, body.message)
+                } else {
+                    HasilApi.Gagal(body.message.ifBlank { "Gagal mengajukan pengembalian sepeda." })
+                }
+            }
+        )
+    }
+
+    override suspend fun selesaikanPenyewaan(
+        id: Int,
+        stasiunTujuanId: Int?,
+        kondisiSepeda: String
+    ): HasilApi<DataPenyewaan> {
+        return eksekusiTerautentikasi(
+            panggilApi = {
+                serviceApi.selesaikanPenyewaan(
+                    id,
+                    RequestSelesaiSewa(
+                        stasiunTujuanId = stasiunTujuanId?.takeIf { it > 0 },
+                        kondisiSepeda = kondisiSepeda
+                    )
+                )
             },
             prosesSukses = { body ->
                 val data = body.data
@@ -416,17 +482,22 @@ class JaringanRepositoryGowesKuy(
         )
     }
 
-    override suspend fun getSemuaLaporan(status: String?): HasilApi<List<DataLaporan>> {
+    override suspend fun getSemuaLaporan(
+        status: String?,
+        search: String?
+    ): HasilApi<List<DataLaporan>> {
         val filterStatus = status?.trim()?.ifBlank { null }
+        val kataKunci = search?.trim()?.ifBlank { null }
         return eksekusiTerautentikasi(
-            panggilApi = { serviceApi.getSemuaLaporan(filterStatus) },
+            panggilApi = { serviceApi.getSemuaLaporan(filterStatus, kataKunci) },
             prosesSukses = { body -> HasilApi.Sukses(body.data, body.message) }
         )
     }
 
-    override suspend fun getLaporanSaya(): HasilApi<List<DataLaporan>> {
+    override suspend fun getLaporanSaya(status: String?): HasilApi<List<DataLaporan>> {
+        val filterStatus = status?.trim()?.ifBlank { null }
         return eksekusiTerautentikasi(
-            panggilApi = { serviceApi.getLaporanSaya() },
+            panggilApi = { serviceApi.getLaporanSaya(filterStatus) },
             prosesSukses = { body -> HasilApi.Sukses(body.data, body.message) }
         )
     }
@@ -461,11 +532,18 @@ class JaringanRepositoryGowesKuy(
 
     override suspend fun ubahStatusLaporan(
         id: Int,
-        statusLaporan: String
+        statusLaporan: String,
+        statusSepeda: String?
     ): HasilApi<DataLaporan> {
         return eksekusiTerautentikasi(
             panggilApi = {
-                serviceApi.ubahStatusLaporan(id, RequestStatusLaporan(statusLaporan))
+                serviceApi.ubahStatusLaporan(
+                    id,
+                    RequestStatusLaporan(
+                        statusLaporan = statusLaporan,
+                        statusSepeda = statusSepeda
+                    )
+                )
             },
             prosesSukses = { body ->
                 val data = body.data
