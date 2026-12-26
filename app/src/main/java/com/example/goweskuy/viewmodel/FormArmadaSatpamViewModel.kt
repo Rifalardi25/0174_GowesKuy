@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.goweskuy.modeldata.DataStasiun
 import com.example.goweskuy.modeldata.DetailSepeda
 import com.example.goweskuy.modeldata.DetailStasiun
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.modeldata.UIStateSepeda
 import com.example.goweskuy.modeldata.UIStateStasiun
 import com.example.goweskuy.modeldata.toRequestSepeda
@@ -76,8 +78,11 @@ class FormStasiunViewModel(
             when (val hasil = repositoryGowesKuy.getSatuStasiun(idTarget)) {
                 is HasilApi.Sukses -> {
                     val stateAwal = hasil.data.toUiStateStasiun()
-                    uiStateStasiun = stateAwal.copy(
-                        isEntryValid = validasiStasiun(stateAwal.detailStasiun)
+                    val statusNormal = normalisasiStatusStasiun(stateAwal.detailStasiun.statusStasiun)
+                    val detailTersinkron = stateAwal.detailStasiun.copy(statusStasiun = statusNormal)
+                    uiStateStasiun = UIStateStasiun(
+                        detailStasiun = detailTersinkron,
+                        isEntryValid = validasiStasiun(detailTersinkron)
                     )
                     uiStateMuat = UiStateMuatForm.Siap
                 }
@@ -95,8 +100,8 @@ class FormStasiunViewModel(
         perbaruiForm(uiStateStasiun.detailStasiun.copy(namaStasiun = namaStasiun))
     }
 
-    fun ubahLokasi(lokasi: String) {
-        perbaruiForm(uiStateStasiun.detailStasiun.copy(lokasi = lokasi))
+    fun ubahKeteranganLokasi(keteranganLokasi: String) {
+        perbaruiForm(uiStateStasiun.detailStasiun.copy(keteranganLokasi = keteranganLokasi))
     }
 
     fun ubahKapasitas(kapasitas: String) {
@@ -107,7 +112,7 @@ class FormStasiunViewModel(
     fun ubahStatusStasiun(statusStasiun: String) {
         perbaruiForm(
             uiStateStasiun.detailStasiun.copy(
-                statusStasiun = statusStasiun.trim().lowercase()
+                statusStasiun = normalisasiStatusStasiun(statusStasiun)
             )
         )
     }
@@ -125,9 +130,9 @@ class FormStasiunViewModel(
                 )
                 return
             }
-            detail.lokasi.trim().length < 3 -> {
+            detail.keteranganLokasi.trim().length < 3 -> {
                 statusSimpan = StatusSimpanForm.Error(
-                    "Lokasi stasiun minimal terdiri dari 3 karakter."
+                    "Keterangan lokasi stasiun minimal terdiri dari 3 karakter."
                 )
                 return
             }
@@ -137,9 +142,9 @@ class FormStasiunViewModel(
                 )
                 return
             }
-            detail.statusStasiun.trim().lowercase() !in OPSI_STATUS_STASIUN -> {
+            detail.statusStasiun !in OPSI_STATUS_STASIUN -> {
                 statusSimpan = StatusSimpanForm.Error(
-                    "Status stasiun harus dipilih antara buka atau tutup."
+                    "Status stasiun harus dipilih antara Buka atau Tutup."
                 )
                 return
             }
@@ -190,17 +195,24 @@ class FormStasiunViewModel(
         }
     }
 
+    private fun normalisasiStatusStasiun(status: String): String {
+        return when {
+            status.trim().equals(StatusStasiun.TUTUP, ignoreCase = true) -> StatusStasiun.TUTUP
+            else -> StatusStasiun.BUKA
+        }
+    }
+
     private fun validasiStasiun(detail: DetailStasiun): Boolean {
         val kapasitasAngka = detail.kapasitas.trim().toIntOrNull()
         return detail.namaStasiun.trim().length >= 3 &&
-                detail.lokasi.trim().length >= 3 &&
+                detail.keteranganLokasi.trim().length >= 3 &&
                 kapasitasAngka != null &&
                 kapasitasAngka > 0 &&
-                detail.statusStasiun.trim().lowercase() in OPSI_STATUS_STASIUN
+                detail.statusStasiun in OPSI_STATUS_STASIUN
     }
 
     companion object {
-        val OPSI_STATUS_STASIUN = listOf("buka", "tutup")
+        val OPSI_STATUS_STASIUN = listOf(StatusStasiun.BUKA, StatusStasiun.TUTUP)
     }
 }
 
@@ -266,10 +278,14 @@ class FormSepedaViewModel(
                     stasiunList.firstOrNull { it.stasiunId == sepeda.stasiunId }?.namaStasiun
                         .orEmpty()
                 }
-                val detailLengkap = stateAwal.detailSepeda.copy(namaStasiun = namaStasiunTerisi)
-                val statusNormal = detailLengkap.statusSepeda.trim().lowercase()
+                val statusTersinkron = normalisasiStatusSepeda(stateAwal.detailSepeda.statusSepeda)
+                val detailLengkap = stateAwal.detailSepeda.copy(
+                    namaStasiun = namaStasiunTerisi,
+                    statusSepeda = statusTersinkron
+                )
 
-                isStatusTerkunciTransaksi = statusNormal == "dipesan" || statusNormal == "dipinjam"
+                isStatusTerkunciTransaksi =
+                    statusTersinkron == StatusSepeda.DIPESAN || statusTersinkron == StatusSepeda.DIPINJAM
                 uiStateSepeda = UIStateSepeda(
                     detailSepeda = detailLengkap,
                     isEntryValid = validasiSepeda(detailLengkap)
@@ -299,10 +315,10 @@ class FormSepedaViewModel(
 
     fun ubahStatusSepeda(statusSepeda: String) {
         if (isStatusTerkunciTransaksi) return
+        val statusNormal = normalisasiStatusSepeda(statusSepeda)
+        if (statusNormal !in OPSI_STATUS_SEPEDA) return
         perbaruiForm(
-            uiStateSepeda.detailSepeda.copy(
-                statusSepeda = statusSepeda.trim().lowercase()
-            )
+            uiStateSepeda.detailSepeda.copy(statusSepeda = statusNormal)
         )
     }
 
@@ -329,7 +345,7 @@ class FormSepedaViewModel(
                 )
                 return
             }
-            detail.statusSepeda.trim().lowercase() !in STATUS_SEPEDA_VALID -> {
+            detail.statusSepeda !in STATUS_SEPEDA_VALID -> {
                 statusSimpan = StatusSimpanForm.Error(
                     "Status sepeda yang dipilih tidak valid."
                 )
@@ -382,15 +398,29 @@ class FormSepedaViewModel(
         }
     }
 
+    private fun normalisasiStatusSepeda(status: String): String {
+        return when {
+            status.trim().equals(StatusSepeda.DIPESAN, ignoreCase = true) -> StatusSepeda.DIPESAN
+            status.trim().equals(StatusSepeda.DIPINJAM, ignoreCase = true) -> StatusSepeda.DIPINJAM
+            status.trim().equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> StatusSepeda.PERBAIKAN
+            else -> StatusSepeda.TERSEDIA
+        }
+    }
+
     private fun validasiSepeda(detail: DetailSepeda): Boolean {
         return detail.kodeSepeda.trim().length >= 3 &&
                 detail.merk.trim().length >= 2 &&
                 detail.stasiunId > 0 &&
-                detail.statusSepeda.trim().lowercase() in STATUS_SEPEDA_VALID
+                detail.statusSepeda in STATUS_SEPEDA_VALID
     }
 
     companion object {
-        val OPSI_STATUS_SEPEDA = listOf("tersedia", "perbaikan")
-        private val STATUS_SEPEDA_VALID = setOf("tersedia", "dipesan", "dipinjam", "perbaikan")
+        val OPSI_STATUS_SEPEDA = listOf(StatusSepeda.TERSEDIA, StatusSepeda.PERBAIKAN)
+        private val STATUS_SEPEDA_VALID = setOf(
+            StatusSepeda.TERSEDIA,
+            StatusSepeda.DIPESAN,
+            StatusSepeda.DIPINJAM,
+            StatusSepeda.PERBAIKAN
+        )
     }
 }
