@@ -16,7 +16,7 @@ data class DataSepeda(
     @SerialName("nama_stasiun")
     val namaStasiun: String? = null,
     @SerialName("status_sepeda")
-    val statusSepeda: String = "tersedia",
+    val statusSepeda: String = StatusSepeda.TERSEDIA,
     @SerialName("dibuat_pada")
     val dibuatPada: String? = null
 )
@@ -67,7 +67,7 @@ data class DetailSepeda(
     val merk: String = "",
     val stasiunId: Int = 0,
     val namaStasiun: String = "",
-    val statusSepeda: String = "tersedia"
+    val statusSepeda: String = StatusSepeda.TERSEDIA
 )
 
 data class UIStateSepeda(
@@ -79,7 +79,7 @@ fun DetailSepeda.toRequestSepeda(): RequestSepeda = RequestSepeda(
     kodeSepeda = kodeSepeda.trim().uppercase(),
     merk = merk.trim(),
     stasiunId = stasiunId,
-    statusSepeda = statusSepeda.ifBlank { "tersedia" }
+    statusSepeda = statusSepeda.ifBlank { StatusSepeda.TERSEDIA }
 )
 
 fun DataSepeda.toDetailSepeda(): DetailSepeda = DetailSepeda(
