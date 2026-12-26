@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataStasiun
 import com.example.goweskuy.modeldata.DetailPengembalian
+import com.example.goweskuy.modeldata.StatusPenyewaan
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.repositori.HasilApi
 import com.example.goweskuy.repositori.RepositoryGowesKuy
 import kotlinx.coroutines.Job
@@ -15,8 +18,9 @@ import kotlinx.coroutines.launch
 
 data class RingkasanTransaksi(
     val totalTransaksi: Int = 0,
-    val jumlahDipesan: Int = 0,
-    val jumlahDipinjam: Int = 0,
+    val jumlahMenungguKonfirmasi: Int = 0,
+    val jumlahAktif: Int = 0,
+    val jumlahMenungguPengembalian: Int = 0,
     val jumlahSelesai: Int = 0
 )
 
@@ -104,7 +108,7 @@ class TransaksiSatpamViewModel(
             cacheDaftarPenyewaan = daftarPenyewaan
             perbaruiRingkasanJikaTanpaFilter(daftarPenyewaan)
 
-            val hasilStasiun = repositoryGowesKuy.getSemuaStasiun(status = "buka")
+            val hasilStasiun = repositoryGowesKuy.getSemuaStasiun(status = StatusStasiun.BUKA)
             if (hasilStasiun is HasilApi.Gagal && hasilStasiun.isSesiBerakhir) {
                 uiStateTransaksi = UiStateTransaksiSatpam.Error(
                     pesan = hasilStasiun.pesan,
@@ -115,7 +119,7 @@ class TransaksiSatpamViewModel(
 
             if (hasilStasiun is HasilApi.Sukses) {
                 daftarStasiunBuka = hasilStasiun.data.filter {
-                    it.statusStasiun.trim().lowercase() == "buka"
+                    it.statusStasiun.trim().equals(StatusStasiun.BUKA, ignoreCase = true)
                 }
             }
 
@@ -147,15 +151,44 @@ class TransaksiSatpamViewModel(
         }
     }
 
+    fun tolakPesanan(penyewaanId: Int) {
+        if (statusAksi is StatusAksiTransaksiSatpam.Loading) return
+
+        viewModelScope.launch {
+            statusAksi = StatusAksiTransaksiSatpam.Loading
+            when (val hasil = repositoryGowesKuy.tolakPesanan(penyewaanId)) {
+                is HasilApi.Sukses -> {
+                    statusAksi = StatusAksiTransaksiSatpam.Sukses(
+                        pesan = hasil.pesan.ifBlank {
+                            "Pengajuan peminjaman ditolak dan sepeda kembali tersedia."
+                        }
+                    )
+                    muatDataTransaksi()
+                }
+                is HasilApi.Gagal -> {
+                    statusAksi = StatusAksiTransaksiSatpam.Error(
+                        pesan = hasil.pesan,
+                        isSesiBerakhir = hasil.isSesiBerakhir
+                    )
+                }
+            }
+        }
+    }
+
     fun bukaDialogPengembalian(penyewaan: DataPenyewaan) {
-        val stasiunAsalTerbuka = daftarStasiunBuka.firstOrNull {
+        val stasiunDipilihAwal = daftarStasiunBuka.firstOrNull {
+            it.stasiunId == penyewaan.stasiunTujuanId
+        } ?: daftarStasiunBuka.firstOrNull {
             it.stasiunId == penyewaan.stasiunAsalId
         }
+
         transaksiDipilihUntukKembali = penyewaan
         detailPengembalian = DetailPengembalian(
             penyewaanId = penyewaan.penyewaanId,
-            stasiunTujuanId = stasiunAsalTerbuka?.stasiunId ?: 0,
-            namaStasiunTujuan = stasiunAsalTerbuka?.namaStasiun.orEmpty()
+            stasiunTujuanId = stasiunDipilihAwal?.stasiunId ?: (penyewaan.stasiunTujuanId ?: 0),
+            namaStasiunTujuan = stasiunDipilihAwal?.namaStasiun
+                ?: penyewaan.namaStasiunTujuan.orEmpty(),
+            kondisiSepeda = StatusSepeda.TERSEDIA
         )
         if (statusAksi is StatusAksiTransaksiSatpam.Error) {
             statusAksi = StatusAksiTransaksiSatpam.Idle
@@ -170,6 +203,14 @@ class TransaksiSatpamViewModel(
         if (statusAksi is StatusAksiTransaksiSatpam.Error) {
             statusAksi = StatusAksiTransaksiSatpam.Idle
         }
+    }
+
+    fun ubahKondisiSepeda(kondisiSepeda: String) {
+        val kondisiNormal = when {
+            kondisiSepeda.trim().equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> StatusSepeda.PERBAIKAN
+            else -> StatusSepeda.TERSEDIA
+        }
+        detailPengembalian = detailPengembalian.copy(kondisiSepeda = kondisiNormal)
     }
 
     fun tutupDialogPengembalian() {
@@ -195,7 +236,8 @@ class TransaksiSatpamViewModel(
             when (
                 val hasil = repositoryGowesKuy.selesaikanPenyewaan(
                     id = penyewaanId,
-                    stasiunTujuanId = stasiunTujuanId
+                    stasiunTujuanId = stasiunTujuanId,
+                    kondisiSepeda = detailPengembalian.kondisiSepeda
                 )
             ) {
                 is HasilApi.Sukses -> {
@@ -245,15 +287,22 @@ class TransaksiSatpamViewModel(
 
         ringkasanTransaksi = RingkasanTransaksi(
             totalTransaksi = daftarPenyewaan.size,
-            jumlahDipesan = daftarPenyewaan.count {
-                it.statusPenyewaan.trim().lowercase() == "dipesan"
+            jumlahMenungguKonfirmasi = daftarPenyewaan.count {
+                it.statusPenyewaan.trim().equals(StatusPenyewaan.MENUNGGU_KONFIRMASI, ignoreCase = true)
             },
-            jumlahDipinjam = daftarPenyewaan.count {
-                it.statusPenyewaan.trim().lowercase() == "dipinjam"
+            jumlahAktif = daftarPenyewaan.count {
+                it.statusPenyewaan.trim().equals(StatusPenyewaan.AKTIF, ignoreCase = true)
+            },
+            jumlahMenungguPengembalian = daftarPenyewaan.count {
+                it.statusPenyewaan.trim().equals(StatusPenyewaan.MENUNGGU_PENGEMBALIAN, ignoreCase = true)
             },
             jumlahSelesai = daftarPenyewaan.count {
-                it.statusPenyewaan.trim().lowercase() == "selesai"
+                it.statusPenyewaan.trim().equals(StatusPenyewaan.SELESAI, ignoreCase = true)
             }
         )
+    }
+
+    companion object {
+        val OPSI_KONDISI_SEPEDA = listOf(StatusSepeda.TERSEDIA, StatusSepeda.PERBAIKAN)
     }
 }
