@@ -15,8 +15,8 @@ data class DataPenyewaan(
     val stasiunAsalId: Int = 0,
     @SerialName("stasiun_tujuan_id")
     val stasiunTujuanId: Int? = null,
-    @SerialName("waktu_pesan")
-    val waktuPesan: String? = null,
+    @SerialName("waktu_pengajuan")
+    val waktuPengajuan: String? = null,
     @SerialName("waktu_mulai")
     val waktuMulai: String? = null,
     @SerialName("waktu_selesai")
@@ -24,7 +24,7 @@ data class DataPenyewaan(
     @SerialName("durasi_menit")
     val durasiMenit: Int? = null,
     @SerialName("status_penyewaan")
-    val statusPenyewaan: String = "dipesan",
+    val statusPenyewaan: String = StatusPenyewaan.MENUNGGU_KONFIRMASI,
     @SerialName("nim")
     val nim: String? = null,
     @SerialName("nama_lengkap")
@@ -46,9 +46,17 @@ data class RequestPesanSepeda(
 )
 
 @Serializable
-data class RequestSelesaiSewa(
+data class RequestAjukanKembali(
     @SerialName("stasiun_tujuan_id")
     val stasiunTujuanId: Int
+)
+
+@Serializable
+data class RequestSelesaiSewa(
+    @SerialName("stasiun_tujuan_id")
+    val stasiunTujuanId: Int? = null,
+    @SerialName("kondisi_sepeda")
+    val kondisiSepeda: String = StatusSepeda.TERSEDIA
 )
 
 @Serializable
@@ -74,11 +82,17 @@ data class ResponseSinglePenyewaan(
 data class DetailPengembalian(
     val penyewaanId: Int = 0,
     val stasiunTujuanId: Int = 0,
-    val namaStasiunTujuan: String = ""
+    val namaStasiunTujuan: String = "",
+    val kondisiSepeda: String = StatusSepeda.TERSEDIA
+)
+
+fun DetailPengembalian.toRequestAjukanKembali(): RequestAjukanKembali = RequestAjukanKembali(
+    stasiunTujuanId = stasiunTujuanId
 )
 
 fun DetailPengembalian.toRequestSelesaiSewa(): RequestSelesaiSewa = RequestSelesaiSewa(
-    stasiunTujuanId = stasiunTujuanId
+    stasiunTujuanId = stasiunTujuanId.takeIf { it > 0 },
+    kondisiSepeda = kondisiSepeda
 )
 
 fun DataPenyewaan.formatDurasi(): String {
