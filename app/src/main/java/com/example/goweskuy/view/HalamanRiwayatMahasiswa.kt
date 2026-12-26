@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +66,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataPenyewaan
+import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.DetailPengembalian
+import com.example.goweskuy.modeldata.StatusPenyewaan
 import com.example.goweskuy.modeldata.formatDurasi
+import com.example.goweskuy.modeldata.formatWaktuWib
 import com.example.goweskuy.uicontroller.route.DestinasiRiwayatMahasiswa
 import com.example.goweskuy.viewmodel.PenyediaViewModel
 import com.example.goweskuy.viewmodel.PreviewBuktiSewa
@@ -85,6 +91,7 @@ fun HalamanRiwayatMahasiswa(
     val uiState = viewModel.uiStateRiwayat
     val statusAksi = viewModel.statusAksi
     val previewBukti = viewModel.previewBuktiSewa
+    val transaksiKembali = viewModel.transaksiDipilihUntukKembali
     val isSedangAksi = statusAksi is StatusAksiRiwayat.Loading
 
     var sudahPernahTampil by rememberSaveable { mutableStateOf(false) }
@@ -138,10 +145,11 @@ fun HalamanRiwayatMahasiswa(
 
     val daftarFilterStatus = listOf(
         null to "Semua",
-        "dipesan" to "Dipesan",
-        "dipinjam" to "Dipinjam",
-        "selesai" to "Selesai",
-        "dibatalkan" to "Dibatalkan"
+        StatusPenyewaan.MENUNGGU_KONFIRMASI to "Menunggu Konfirmasi",
+        StatusPenyewaan.AKTIF to "Aktif",
+        StatusPenyewaan.MENUNGGU_PENGEMBALIAN to "Menunggu Pengembalian",
+        StatusPenyewaan.SELESAI to "Selesai",
+        StatusPenyewaan.DIBATALKAN to "Dibatalkan"
     )
 
     val penyewaanBatalKonfirmasi = (uiState as? UiStateRiwayatMahasiswa.Sukses)
@@ -236,7 +244,11 @@ fun HalamanRiwayatMahasiswa(
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (statusAksi is StatusAksiRiwayat.Error && !statusAksi.isSesiBerakhir) {
+                            if (
+                                statusAksi is StatusAksiRiwayat.Error &&
+                                !statusAksi.isSesiBerakhir &&
+                                transaksiKembali == null
+                            ) {
                                 item(key = "error_aksi_riwayat") {
                                     BannerErrorGowesKuy(pesan = statusAksi.pesan)
                                 }
@@ -281,6 +293,10 @@ fun HalamanRiwayatMahasiswa(
                                         viewModel.resetStatusAksi()
                                         idBatalKonfirmasi = penyewaan.penyewaanId
                                     },
+                                    onAjukanKembaliClick = {
+                                        viewModel.resetStatusAksi()
+                                        viewModel.bukaDialogAjukanPengembalian(penyewaan)
+                                    },
                                     onSimpanBuktiClick = {
                                         viewModel.resetStatusAksi()
                                         idAksiDiproses = penyewaan.penyewaanId
@@ -303,7 +319,7 @@ fun HalamanRiwayatMahasiswa(
     if (penyewaanBatalKonfirmasi != null) {
         DialogKonfirmasiGowesKuy(
             judul = "Batalkan Pesanan Sepeda?",
-            pesan = "Pesanan unit ${penyewaanBatalKonfirmasi.kodeSepeda ?: "-"} di ${penyewaanBatalKonfirmasi.namaStasiunAsal ?: "stasiun"} akan dibatalkan dan unit kembali tersedia bagi mahasiswa lain.",
+            pesan = "Pengajuan peminjaman unit ${penyewaanBatalKonfirmasi.kodeSepeda ?: "-"} di ${penyewaanBatalKonfirmasi.namaStasiunAsal ?: "stasiun"} akan dibatalkan dan unit kembali tersedia bagi mahasiswa lain.",
             teksKonfirmasi = "Ya, Batalkan",
             teksBatal = stringResource(R.string.no),
             isDestruktif = true,
@@ -314,6 +330,32 @@ fun HalamanRiwayatMahasiswa(
                 viewModel.batalkanPesanan(targetId)
             },
             onBatal = { idBatalKonfirmasi = null }
+        )
+    }
+
+    if (transaksiKembali != null) {
+        DialogAjukanPengembalianMahasiswa(
+            penyewaan = transaksiKembali,
+            detailPengembalian = viewModel.detailPengembalian,
+            daftarStasiunBuka = viewModel.daftarStasiunBuka,
+            isSedangAksi = isSedangAksi,
+            pesanError = (statusAksi as? StatusAksiRiwayat.Error)
+                ?.takeIf { !it.isSesiBerakhir }
+                ?.pesan,
+            onPilihStasiun = { stasiun ->
+                viewModel.pilihStasiunTujuan(
+                    stasiunId = stasiun.stasiunId,
+                    namaStasiun = stasiun.namaStasiun
+                )
+            },
+            onAjukan = {
+                idAksiDiproses = transaksiKembali.penyewaanId
+                viewModel.ajukanPengembalian()
+            },
+            onTutup = {
+                viewModel.resetStatusAksi()
+                viewModel.tutupDialogAjukanPengembalian()
+            }
         )
     }
 
@@ -332,10 +374,22 @@ private fun KartuRiwayatMahasiswa(
     isSedangAksi: Boolean,
     isKartuIniDiproses: Boolean,
     onBatalkanClick: () -> Unit,
+    onAjukanKembaliClick: () -> Unit,
     onSimpanBuktiClick: () -> Unit,
     onLihatBuktiClick: () -> Unit
 ) {
-    val statusNormal = penyewaan.statusPenyewaan.trim().lowercase()
+    val statusTrim = penyewaan.statusPenyewaan.trim()
+    val isMenungguKonfirmasi = statusTrim.equals(
+        StatusPenyewaan.MENUNGGU_KONFIRMASI,
+        ignoreCase = true
+    )
+    val isAktif = statusTrim.equals(StatusPenyewaan.AKTIF, ignoreCase = true)
+    val isMenungguPengembalian = statusTrim.equals(
+        StatusPenyewaan.MENUNGGU_PENGEMBALIAN,
+        ignoreCase = true
+    )
+    val isSelesai = statusTrim.equals(StatusPenyewaan.SELESAI, ignoreCase = true)
+    val isDibatalkan = statusTrim.equals(StatusPenyewaan.DIBATALKAN, ignoreCase = true)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -356,10 +410,10 @@ private fun KartuRiwayatMahasiswa(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = when (statusNormal) {
-                        "dipesan" -> colorResource(R.color.kuning_muda)
-                        "dipinjam", "selesai" -> colorResource(R.color.hijau_muda)
-                        "dibatalkan" -> colorResource(R.color.merah_muda)
+                    color = when {
+                        isMenungguKonfirmasi || isMenungguPengembalian -> colorResource(R.color.kuning_muda)
+                        isAktif || isSelesai -> colorResource(R.color.hijau_muda)
+                        isDibatalkan -> colorResource(R.color.merah_muda)
                         else -> colorResource(R.color.latar_permukaan_hangat)
                     },
                     modifier = Modifier.size(44.dp)
@@ -368,11 +422,11 @@ private fun KartuRiwayatMahasiswa(
                         Icon(
                             imageVector = Icons.Rounded.PedalBike,
                             contentDescription = null,
-                            tint = when (statusNormal) {
-                                "dipesan" -> colorResource(R.color.kuning_tua)
-                                "dipinjam" -> colorResource(R.color.status_dipinjam)
-                                "selesai" -> colorResource(R.color.hijau_utama)
-                                "dibatalkan" -> colorResource(R.color.merah_marun)
+                            tint = when {
+                                isMenungguKonfirmasi || isMenungguPengembalian -> colorResource(R.color.kuning_tua)
+                                isAktif -> colorResource(R.color.status_dipinjam)
+                                isSelesai -> colorResource(R.color.hijau_utama)
+                                isDibatalkan -> colorResource(R.color.merah_marun)
                                 else -> colorResource(R.color.teks_sekunder)
                             },
                             modifier = Modifier.size(22.dp)
@@ -422,16 +476,16 @@ private fun KartuRiwayatMahasiswa(
                 if (!penyewaan.namaStasiunTujuan.isNullOrBlank()) {
                     BarisDetailTransaksi(
                         ikon = Icons.Rounded.LocationOn,
-                        label = "Stasiun Kembali",
+                        label = "Stasiun Tujuan",
                         nilai = penyewaan.namaStasiunTujuan
                     )
                 }
 
-                if (!penyewaan.waktuPesan.isNullOrBlank()) {
+                if (!penyewaan.waktuPengajuan.isNullOrBlank()) {
                     BarisDetailTransaksi(
                         ikon = Icons.Rounded.Schedule,
-                        label = "Waktu Pesan",
-                        nilai = formatWaktuRingkas(penyewaan.waktuPesan)
+                        label = "Waktu Pengajuan",
+                        nilai = formatWaktuWib(penyewaan.waktuPengajuan)
                     )
                 }
 
@@ -439,7 +493,7 @@ private fun KartuRiwayatMahasiswa(
                     BarisDetailTransaksi(
                         ikon = Icons.Rounded.Schedule,
                         label = "Waktu Mulai",
-                        nilai = formatWaktuRingkas(penyewaan.waktuMulai)
+                        nilai = formatWaktuWib(penyewaan.waktuMulai)
                     )
                 }
 
@@ -447,11 +501,11 @@ private fun KartuRiwayatMahasiswa(
                     BarisDetailTransaksi(
                         ikon = Icons.Rounded.Schedule,
                         label = "Waktu Selesai",
-                        nilai = formatWaktuRingkas(penyewaan.waktuSelesai)
+                        nilai = formatWaktuWib(penyewaan.waktuSelesai)
                     )
                 }
 
-                if (penyewaan.durasiMenit != null || statusNormal == "selesai") {
+                if (penyewaan.durasiMenit != null || isSelesai) {
                     BarisDetailTransaksi(
                         ikon = Icons.Rounded.Timer,
                         label = "Durasi Sewa",
@@ -460,10 +514,10 @@ private fun KartuRiwayatMahasiswa(
                 }
             }
 
-            when (statusNormal) {
-                "dipesan" -> {
+            when {
+                isMenungguKonfirmasi -> {
                     KotakInfoStatusTransaksi(
-                        pesan = "Tunjukkan pesanan ini kepada petugas di stasiun asal untuk konfirmasi pengambilan sepeda.",
+                        pesan = "Tunjukkan pengajuan ini kepada petugas di ${penyewaan.namaStasiunAsal ?: "stasiun asal"} untuk konfirmasi pengambilan sepeda.",
                         isPeringatan = true
                     )
 
@@ -509,14 +563,45 @@ private fun KartuRiwayatMahasiswa(
                     }
                 }
 
-                "dipinjam" -> {
+                isAktif -> {
                     KotakInfoStatusTransaksi(
-                        pesan = "Sepeda sedang dalam masa pinjam. Kembalikan unit ke petugas di stasiun yang beroperasi untuk menyelesaikan transaksi.",
+                        pesan = "Sepeda sedang digunakan. Pilih stasiun tujuan yang beroperasi dan masih memiliki slot kosong saat hendak mengembalikan sepeda.",
                         isPeringatan = false
+                    )
+
+                    Button(
+                        onClick = onAjukanKembaliClick,
+                        enabled = !isSedangAksi,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colorResource(R.color.hijau_utama),
+                            contentColor = colorResource(R.color.white),
+                            disabledContainerColor = colorResource(R.color.garis_pembatas),
+                            disabledContentColor = colorResource(R.color.teks_petunjuk)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DoneAll,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ajukan Pengembalian",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                isMenungguPengembalian -> {
+                    KotakInfoStatusTransaksi(
+                        pesan = "Pengajuan pengembalian ke ${penyewaan.namaStasiunTujuan ?: "stasiun tujuan"} sudah dikirim. Serahkan sepeda dan kunci kepada petugas di stasiun tujuan untuk verifikasi selesai.",
+                        isPeringatan = true
                     )
                 }
 
-                "selesai" -> {
+                isSelesai -> {
                     if (buktiTersimpan) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -613,6 +698,250 @@ private fun KartuRiwayatMahasiswa(
 }
 
 @Composable
+private fun DialogAjukanPengembalianMahasiswa(
+    penyewaan: DataPenyewaan,
+    detailPengembalian: DetailPengembalian,
+    daftarStasiunBuka: List<DataStasiun>,
+    isSedangAksi: Boolean,
+    pesanError: String?,
+    onPilihStasiun: (DataStasiun) -> Unit,
+    onAjukan: () -> Unit,
+    onTutup: () -> Unit
+) {
+    val stasiunTerpilihValid = daftarStasiunBuka.any {
+        it.stasiunId == detailPengembalian.stasiunTujuanId && it.slotKosong > 0
+    }
+
+    AlertDialog(
+        onDismissRequest = {
+            if (!isSedangAksi) {
+                onTutup()
+            }
+        },
+        containerColor = colorResource(R.color.latar_kartu),
+        titleContentColor = colorResource(R.color.teks_utama),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Ajukan Pengembalian",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${penyewaan.kodeSepeda ?: "Unit Sepeda"} • Dari ${penyewaan.namaStasiunAsal ?: "Stasiun Asal"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorResource(R.color.teks_sekunder)
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (!pesanError.isNullOrBlank()) {
+                    BannerErrorGowesKuy(pesan = pesanError)
+                }
+
+                Text(
+                    text = "Pilih stasiun tujuan pengembalian yang beroperasi dan masih memiliki slot kosong:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorResource(R.color.teks_utama)
+                )
+
+                if (daftarStasiunBuka.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorResource(R.color.kuning_muda),
+                        border = BorderStroke(1.dp, colorResource(R.color.kuning_emas))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = colorResource(R.color.kuning_tua),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Saat ini belum ada stasiun yang berstatus buka. Hubungi petugas kampus untuk informasi titik pengembalian.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorResource(R.color.teks_utama)
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(
+                            items = daftarStasiunBuka,
+                            key = { it.stasiunId }
+                        ) { stasiun ->
+                            val punyaSlot = stasiun.slotKosong > 0
+                            val terpilih = detailPengembalian.stasiunTujuanId == stasiun.stasiunId
+                            val isStasiunAsal = stasiun.stasiunId == penyewaan.stasiunAsalId
+
+                            Surface(
+                                onClick = {
+                                    if (!isSedangAksi && punyaSlot) {
+                                        onPilihStasiun(stasiun)
+                                    }
+                                },
+                                enabled = !isSedangAksi && punyaSlot,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = when {
+                                    terpilih -> colorResource(R.color.hijau_muda)
+                                    !punyaSlot -> colorResource(R.color.latar_permukaan_hangat)
+                                    else -> colorResource(R.color.latar_krem)
+                                },
+                                border = BorderStroke(
+                                    width = if (terpilih) 1.5.dp else 1.dp,
+                                    color = if (terpilih) {
+                                        colorResource(R.color.hijau_utama)
+                                    } else {
+                                        colorResource(R.color.garis_pembatas)
+                                    }
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = stasiun.namaStasiun,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (punyaSlot) {
+                                                    colorResource(R.color.teks_utama)
+                                                } else {
+                                                    colorResource(R.color.teks_petunjuk)
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (isStasiunAsal) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = colorResource(R.color.latar_permukaan_hangat),
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        colorResource(R.color.garis_pembatas)
+                                                    )
+                                                ) {
+                                                    Text(
+                                                        text = "Asal",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colorResource(R.color.teks_sekunder),
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 6.dp,
+                                                            vertical = 1.dp
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = stasiun.keteranganLokasi,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorResource(R.color.teks_sekunder),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (punyaSlot) {
+                                                "${stasiun.slotKosong} slot parkir kosong"
+                                            } else {
+                                                "Slot parkir penuh"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (punyaSlot) {
+                                                colorResource(R.color.hijau_utama)
+                                            } else {
+                                                colorResource(R.color.merah_marun)
+                                            }
+                                        )
+                                    }
+
+                                    if (terpilih) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = "Terpilih",
+                                            tint = colorResource(R.color.hijau_utama),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onTutup,
+                enabled = !isSedangAksi
+            ) {
+                Text(
+                    text = "Batal",
+                    color = colorResource(R.color.teks_sekunder)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onAjukan,
+                enabled = stasiunTerpilihValid && !isSedangAksi,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorResource(R.color.hijau_utama),
+                    contentColor = colorResource(R.color.white),
+                    disabledContainerColor = colorResource(R.color.garis_pembatas),
+                    disabledContentColor = colorResource(R.color.teks_petunjuk)
+                )
+            ) {
+                if (isSedangAksi) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = colorResource(R.color.white)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Mengirim...")
+                } else {
+                    Text(
+                        text = "Ajukan",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
 private fun BarisDetailTransaksi(
     ikon: ImageVector,
     label: String,
@@ -633,7 +962,7 @@ private fun BarisDetailTransaksi(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = colorResource(R.color.teks_sekunder),
-            modifier = Modifier.width(102.dp)
+            modifier = Modifier.width(106.dp)
         )
         Text(
             text = nilai,
@@ -772,13 +1101,4 @@ private fun DialogPreviewBuktiSewa(
             }
         }
     )
-}
-
-private fun formatWaktuRingkas(waktuMentah: String?): String {
-    if (waktuMentah.isNullOrBlank()) return "-"
-    return waktuMentah.trim()
-        .replace("T", " ")
-        .substringBefore(".")
-        .removeSuffix("Z")
-        .take(16)
 }
