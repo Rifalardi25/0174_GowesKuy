@@ -49,6 +49,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataStasiun
+import com.example.goweskuy.modeldata.StatusPenyewaan
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiBerandaMahasiswa
 import com.example.goweskuy.viewmodel.BerandaMahasiswaViewModel
 import com.example.goweskuy.viewmodel.PenyediaViewModel
@@ -90,8 +92,8 @@ fun HalamanBerandaMahasiswa(
 
     val daftarFilterStatus = listOf(
         null to "Semua",
-        "buka" to "Buka",
-        "tutup" to "Tutup"
+        StatusStasiun.BUKA to "Buka",
+        StatusStasiun.TUTUP to "Tutup"
     )
 
     Scaffold(
@@ -220,7 +222,10 @@ fun HalamanBerandaMahasiswa(
                             } else {
                                 item(key = "ringkasan_jumlah_stasiun") {
                                     val jumlahBuka = uiState.daftarStasiun.count {
-                                        it.statusStasiun.trim().lowercase() == "buka"
+                                        it.statusStasiun.trim().equals(
+                                            StatusStasiun.BUKA,
+                                            ignoreCase = true
+                                        )
                                     }
                                     Row(
                                         modifier = Modifier
@@ -267,22 +272,39 @@ private fun KartuSewaAktifMahasiswa(
     sewa: DataPenyewaan,
     onClick: () -> Unit
 ) {
-    val statusNormal = sewa.statusPenyewaan.trim().lowercase()
-    val isDipinjam = statusNormal == "dipinjam"
-    val warnaLatar = if (isDipinjam) {
+    val statusTrim = sewa.statusPenyewaan.trim()
+    val isAktif = statusTrim.equals(StatusPenyewaan.AKTIF, ignoreCase = true)
+    val isMenungguPengembalian = statusTrim.equals(
+        StatusPenyewaan.MENUNGGU_PENGEMBALIAN,
+        ignoreCase = true
+    )
+
+    val warnaLatar = if (isAktif) {
         colorResource(R.color.hijau_muda)
     } else {
         colorResource(R.color.kuning_muda)
     }
-    val warnaAksen = if (isDipinjam) {
+    val warnaAksen = if (isAktif) {
         colorResource(R.color.hijau_utama)
     } else {
         colorResource(R.color.kuning_tua)
     }
-    val warnaGaris = if (isDipinjam) {
+    val warnaGaris = if (isAktif) {
         colorResource(R.color.hijau_utama).copy(alpha = 0.45f)
     } else {
         colorResource(R.color.kuning_emas)
+    }
+
+    val judulStatus = when {
+        isAktif -> "Sedang Dipinjam"
+        isMenungguPengembalian -> "Pengembalian Diajukan"
+        else -> "Pesanan Menunggu"
+    }
+
+    val keteranganStatus = when {
+        isAktif -> "Ketuk untuk mengajukan pengembalian atau memantau detail di menu Riwayat."
+        isMenungguPengembalian -> "Serahkan sepeda dan kunci kepada petugas di ${sewa.namaStasiunTujuan ?: "stasiun tujuan"}."
+        else -> "Segera temui petugas di ${sewa.namaStasiunAsal ?: "stasiun asal"} untuk konfirmasi pengambilan unit."
     }
 
     Surface(
@@ -323,10 +345,12 @@ private fun KartuSewaAktifMahasiswa(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (isDipinjam) "Sedang Dipinjam" else "Pesanan Aktif",
+                        text = judulStatus,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = warnaAksen
+                        color = warnaAksen,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     BadgeStatusGowesKuy(status = sewa.statusPenyewaan)
                 }
@@ -337,8 +361,13 @@ private fun KartuSewaAktifMahasiswa(
                         append(" (${sewa.merkSepeda})")
                     }
                 }
+                val infoRute = if (isMenungguPengembalian && !sewa.namaStasiunTujuan.isNullOrBlank()) {
+                    "$infoUnit • ke ${sewa.namaStasiunTujuan}"
+                } else {
+                    "$infoUnit di ${sewa.namaStasiunAsal ?: "Stasiun"}"
+                }
                 Text(
-                    text = "$infoUnit di ${sewa.namaStasiunAsal ?: "Stasiun"}",
+                    text = infoRute,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colorResource(R.color.teks_utama),
@@ -346,11 +375,7 @@ private fun KartuSewaAktifMahasiswa(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (isDipinjam) {
-                        "Ketuk untuk memantau detail penyewaan di Riwayat."
-                    } else {
-                        "Segera temui petugas di stasiun untuk konfirmasi ambil unit."
-                    },
+                    text = keteranganStatus,
                     style = MaterialTheme.typography.bodySmall,
                     color = colorResource(R.color.teks_sekunder),
                     maxLines = 2,
@@ -372,7 +397,7 @@ private fun KartuStasiunMahasiswa(
     stasiun: DataStasiun,
     onClick: () -> Unit
 ) {
-    val isBuka = stasiun.statusStasiun.trim().lowercase() == "buka"
+    val isBuka = stasiun.statusStasiun.trim().equals(StatusStasiun.BUKA, ignoreCase = true)
     val rasioKetersediaan = if (stasiun.kapasitas > 0) {
         (stasiun.jumlahTersedia.toFloat() / stasiun.kapasitas.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -457,7 +482,7 @@ private fun KartuStasiunMahasiswa(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = stasiun.lokasi,
+                            text = stasiun.keteranganLokasi,
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.teks_sekunder),
                             maxLines = 2,
@@ -489,13 +514,16 @@ private fun KartuStasiunMahasiswa(
                 ) {
                     Text(
                         text = if (isBuka) {
-                            "${stasiun.jumlahTersedia} dari ${stasiun.kapasitas} sepeda tersedia"
+                            "${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap • ${stasiun.slotKosong} slot kosong"
                         } else {
-                            "Stasiun sedang ditutup sementara"
+                            "Stasiun ditutup • ${stasiun.slotKosong} slot kosong"
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = warnaTeksKetersediaan
+                        color = warnaTeksKetersediaan,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     Row(
