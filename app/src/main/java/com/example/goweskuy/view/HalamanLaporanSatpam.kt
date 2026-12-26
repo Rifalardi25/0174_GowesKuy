@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.PedalBike
 import androidx.compose.material.icons.rounded.Person
@@ -28,7 +31,6 @@ import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -63,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataLaporan
+import com.example.goweskuy.modeldata.StatusLaporan
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.formatWaktuWib
 import com.example.goweskuy.uicontroller.route.DestinasiLaporanSatpam
 import com.example.goweskuy.viewmodel.LaporanSatpamViewModel
 import com.example.goweskuy.viewmodel.PenyediaViewModel
@@ -135,9 +140,9 @@ fun HalamanLaporanSatpam(
 
     val daftarFilterStatus = listOf(
         null to "Semua",
-        "menunggu" to "Menunggu",
-        "diproses" to "Diproses",
-        "selesai" to "Selesai"
+        StatusLaporan.BARU to "Baru",
+        StatusLaporan.DITINDAKLANJUTI to "Ditindaklanjuti",
+        StatusLaporan.SELESAI to "Selesai"
     )
 
     Scaffold(
@@ -156,7 +161,7 @@ fun HalamanLaporanSatpam(
                 KolomPencarianGowesKuy(
                     nilai = viewModel.kataKunciPencarian,
                     onNilaiBerubah = { viewModel.ubahKataKunci(it) },
-                    placeholder = "Cari kendala, pelapor, kode sepeda, atau stasiun..."
+                    placeholder = "Cari deskripsi, pelapor, kode sepeda, atau stasiun..."
                 )
             }
         },
@@ -232,8 +237,9 @@ fun HalamanLaporanSatpam(
                         )
                     } else {
                         val jumlahPerluTindakLanjut = uiState.daftarLaporan.count {
-                            val status = it.statusLaporan.trim().lowercase()
-                            status == "menunggu" || status == "diproses"
+                            val status = it.statusLaporan.trim()
+                            status.equals(StatusLaporan.BARU, ignoreCase = true) ||
+                                    status.equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true)
                         }
 
                         LazyColumn(
@@ -323,11 +329,12 @@ fun HalamanLaporanSatpam(
             pesanError = (statusAksi as? StatusAksiLaporanSatpam.Error)
                 ?.takeIf { !it.isSesiBerakhir }
                 ?.pesan,
-            onSimpanStatus = { statusBaru ->
+            onSimpanStatus = { statusBaru, statusSepedaBaru ->
                 idLaporanDiproses = laporanDipilih.laporanId
                 viewModel.ubahStatusLaporan(
                     laporanId = laporanDipilih.laporanId,
-                    statusBaru = statusBaru
+                    statusBaru = statusBaru,
+                    statusSepeda = statusSepedaBaru
                 )
             },
             onTutup = {
@@ -356,15 +363,15 @@ private fun KartuRingkasanLaporanSatpam(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             ItemMetrikLaporan(
-                label = "Menunggu",
-                nilai = "${ringkasan.jumlahMenunggu}",
+                label = "Baru",
+                nilai = "${ringkasan.jumlahBaru}",
                 warnaAksen = colorResource(R.color.merah_marun),
                 warnaLatar = colorResource(R.color.merah_muda),
                 modifier = Modifier.weight(1f)
             )
             ItemMetrikLaporan(
-                label = "Diproses",
-                nilai = "${ringkasan.jumlahDiproses}",
+                label = "Ditindaklanjuti",
+                nilai = "${ringkasan.jumlahDitindaklanjuti}",
                 warnaAksen = colorResource(R.color.kuning_tua),
                 warnaLatar = colorResource(R.color.kuning_muda),
                 modifier = Modifier.weight(1f)
@@ -425,21 +432,42 @@ private fun KartuLaporanSatpam(
     onDetailClick: () -> Unit,
     onUbahStatusCepat: (String) -> Unit
 ) {
-    val statusNormal = laporan.statusLaporan.trim().lowercase()
-    val ikonStatus = when (statusNormal) {
-        "selesai" -> Icons.Rounded.CheckCircle
-        "diproses" -> Icons.Rounded.Build
+    val statusTrim = laporan.statusLaporan.trim()
+    val isSelesai = statusTrim.equals(StatusLaporan.SELESAI, ignoreCase = true)
+    val isDitindaklanjuti = statusTrim.equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true)
+    val isBaru = statusTrim.equals(StatusLaporan.BARU, ignoreCase = true)
+
+    val ikonStatus = when {
+        isSelesai -> Icons.Rounded.CheckCircle
+        isDitindaklanjuti -> Icons.Rounded.Build
         else -> Icons.Rounded.ReportProblem
     }
-    val warnaLatarIkon = when (statusNormal) {
-        "selesai" -> colorResource(R.color.hijau_muda)
-        "diproses" -> colorResource(R.color.kuning_muda)
+    val warnaLatarIkon = when {
+        isSelesai -> colorResource(R.color.hijau_muda)
+        isDitindaklanjuti -> colorResource(R.color.kuning_muda)
         else -> colorResource(R.color.merah_muda)
     }
-    val warnaIkon = when (statusNormal) {
-        "selesai" -> colorResource(R.color.hijau_utama)
-        "diproses" -> colorResource(R.color.kuning_tua)
+    val warnaIkon = when {
+        isSelesai -> colorResource(R.color.hijau_utama)
+        isDitindaklanjuti -> colorResource(R.color.kuning_tua)
         else -> colorResource(R.color.merah_marun)
+    }
+
+    val judulUnit = buildString {
+        append(laporan.kodeSepeda?.ifBlank { null } ?: "Unit Sepeda")
+        if (!laporan.merkSepeda.isNullOrBlank()) {
+            append(" (${laporan.merkSepeda})")
+        }
+    }
+
+    val infoLaporan = buildString {
+        append("Laporan #${laporan.laporanId}")
+        if (laporan.penyewaanId != null) {
+            append(" • Sewa #${laporan.penyewaanId}")
+        }
+        if (!laporan.statusSepeda.isNullOrBlank()) {
+            append(" • Unit: ${formatLabelStatus(laporan.statusSepeda)}")
+        }
     }
 
     Surface(
@@ -481,25 +509,15 @@ private fun KartuLaporanSatpam(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = laporan.jenisKendala.ifBlank { "Kendala Sepeda" },
+                        text = judulUnit,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colorResource(R.color.teks_utama),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val infoUnit = buildString {
-                        append("Laporan #${laporan.laporanId}")
-                        val kode = laporan.kodeSepeda?.ifBlank { null }
-                        if (kode != null) {
-                            append(" • $kode")
-                        }
-                        if (!laporan.merkSepeda.isNullOrBlank()) {
-                            append(" (${laporan.merkSepeda})")
-                        }
-                    }
                     Text(
-                        text = infoUnit,
+                        text = infoLaporan,
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(R.color.teks_sekunder),
                         maxLines = 1,
@@ -593,7 +611,7 @@ private fun KartuLaporanSatpam(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = formatWaktuLaporanSatpam(laporan.dibuatPada),
+                        text = formatWaktuWib(laporan.dibuatPada),
                         style = MaterialTheme.typography.labelSmall,
                         color = colorResource(R.color.teks_petunjuk)
                     )
@@ -602,8 +620,8 @@ private fun KartuLaporanSatpam(
 
             HorizontalDivider(color = colorResource(R.color.garis_pembatas))
 
-            when (statusNormal) {
-                "menunggu" -> {
+            when {
+                isBaru -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -631,9 +649,9 @@ private fun KartuLaporanSatpam(
                         }
 
                         Button(
-                            onClick = { onUbahStatusCepat("diproses") },
+                            onClick = { onUbahStatusCepat(StatusLaporan.DITINDAKLANJUTI) },
                             enabled = !isSedangAksi,
-                            modifier = Modifier.weight(1.3f),
+                            modifier = Modifier.weight(1.35f),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorResource(R.color.kuning_tua),
@@ -658,15 +676,17 @@ private fun KartuLaporanSatpam(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Proses Laporan",
-                                    fontWeight = FontWeight.Bold
+                                    text = "Tindak Lanjuti",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
 
-                "diproses" -> {
+                isDitindaklanjuti -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -694,9 +714,9 @@ private fun KartuLaporanSatpam(
                         }
 
                         Button(
-                            onClick = { onUbahStatusCepat("selesai") },
+                            onClick = { onUbahStatusCepat(StatusLaporan.SELESAI) },
                             enabled = !isSedangAksi,
-                            modifier = Modifier.weight(1.3f),
+                            modifier = Modifier.weight(1.35f),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorResource(R.color.hijau_utama),
@@ -722,7 +742,9 @@ private fun KartuLaporanSatpam(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Tandai Selesai",
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -757,19 +779,49 @@ private fun KartuLaporanSatpam(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DialogDetailLaporanSatpam(
     laporan: DataLaporan,
     isSedangAksi: Boolean,
     pesanError: String?,
-    onSimpanStatus: (String) -> Unit,
+    onSimpanStatus: (statusLaporan: String, statusSepeda: String?) -> Unit,
     onTutup: () -> Unit
 ) {
-    val statusSaatIni = laporan.statusLaporan.trim().lowercase()
+    val statusSaatIni = when {
+        laporan.statusLaporan.trim().equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true) -> {
+            StatusLaporan.DITINDAKLANJUTI
+        }
+        laporan.statusLaporan.trim().equals(StatusLaporan.SELESAI, ignoreCase = true) -> {
+            StatusLaporan.SELESAI
+        }
+        else -> StatusLaporan.BARU
+    }
+
+    val statusSepedaSaatIni = laporan.statusSepeda?.trim().orEmpty()
+    val isUnitTerkunciTransaksi = statusSepedaSaatIni.equals(
+        StatusSepeda.DIPESAN,
+        ignoreCase = true
+    ) || statusSepedaSaatIni.equals(
+        StatusSepeda.DIPINJAM,
+        ignoreCase = true
+    )
+
     var statusDipilih by rememberSaveable(laporan.laporanId, statusSaatIni) {
         mutableStateOf(statusSaatIni)
     }
-    val adaPerubahanStatus = statusDipilih != statusSaatIni
+    var statusSepedaDipilih by rememberSaveable(laporan.laporanId, statusSepedaSaatIni) {
+        mutableStateOf<String?>(null)
+    }
+
+    val opsiStatusSepeda = listOf(
+        null to "Tetap",
+        StatusSepeda.PERBAIKAN to "Perbaikan",
+        StatusSepeda.TERSEDIA to "Tersedia"
+    )
+
+    val adaPerubahan = !statusDipilih.equals(statusSaatIni, ignoreCase = true) ||
+            (!isUnitTerkunciTransaksi && statusSepedaDipilih != null)
 
     AlertDialog(
         onDismissRequest = {
@@ -795,7 +847,12 @@ private fun DialogDetailLaporanSatpam(
                     BadgeStatusGowesKuy(status = laporan.statusLaporan)
                 }
                 Text(
-                    text = laporan.jenisKendala.ifBlank { "Kendala Sepeda" },
+                    text = buildString {
+                        append(laporan.kodeSepeda?.ifBlank { "Unit Sepeda" } ?: "Unit Sepeda")
+                        if (!laporan.merkSepeda.isNullOrBlank()) {
+                            append(" (${laporan.merkSepeda})")
+                        }
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = colorResource(R.color.hijau_utama)
@@ -834,6 +891,13 @@ private fun DialogDetailLaporanSatpam(
                         }
                     }
                 )
+                if (statusSepedaSaatIni.isNotBlank()) {
+                    BarisDetailLaporanSatpam(
+                        ikon = Icons.Rounded.Build,
+                        label = "Status Unit",
+                        nilai = formatLabelStatus(statusSepedaSaatIni)
+                    )
+                }
                 BarisDetailLaporanSatpam(
                     ikon = Icons.Rounded.LocationOn,
                     label = "Stasiun",
@@ -849,15 +913,8 @@ private fun DialogDetailLaporanSatpam(
                 BarisDetailLaporanSatpam(
                     ikon = Icons.Rounded.Schedule,
                     label = "Dilaporkan",
-                    nilai = formatWaktuLaporanSatpam(laporan.dibuatPada)
+                    nilai = formatWaktuWib(laporan.dibuatPada)
                 )
-                if (!laporan.diperbaruiPada.isNullOrBlank()) {
-                    BarisDetailLaporanSatpam(
-                        ikon = Icons.Rounded.Update,
-                        label = "Diperbarui",
-                        nilai = formatWaktuLaporanSatpam(laporan.diperbaruiPada)
-                    )
-                }
 
                 HorizontalDivider(color = colorResource(R.color.garis_pembatas))
 
@@ -885,18 +942,19 @@ private fun DialogDetailLaporanSatpam(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Ubah Status Penanganan",
+                        text = "Status Penanganan Laporan",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colorResource(R.color.teks_utama)
                     )
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         LaporanSatpamViewModel.OPSI_STATUS_LAPORAN.forEach { opsi ->
-                            val terpilih = statusDipilih == opsi
+                            val terpilih = statusDipilih.equals(opsi, ignoreCase = true)
                             FilterChip(
                                 selected = terpilih,
                                 onClick = {
@@ -905,18 +963,15 @@ private fun DialogDetailLaporanSatpam(
                                     }
                                 },
                                 enabled = !isSedangAksi,
-                                modifier = Modifier.weight(1f),
                                 label = {
                                     Text(
                                         text = formatLabelStatus(opsi),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (terpilih) {
                                             FontWeight.Bold
                                         } else {
                                             FontWeight.Normal
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        }
                                     )
                                 },
                                 shape = RoundedCornerShape(10.dp),
@@ -938,6 +993,103 @@ private fun DialogDetailLaporanSatpam(
                         }
                     }
                 }
+
+                HorizontalDivider(color = colorResource(R.color.garis_pembatas))
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Status Unit Sepeda (Opsional)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colorResource(R.color.teks_utama)
+                    )
+
+                    if (isUnitTerkunciTransaksi) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = colorResource(R.color.kuning_muda),
+                            border = BorderStroke(1.dp, colorResource(R.color.kuning_emas))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = null,
+                                    tint = colorResource(R.color.kuning_tua),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Unit sedang berstatus ${formatLabelStatus(statusSepedaSaatIni)} sehingga status sepeda tidak dapat diubah manual sampai transaksi selesai.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colorResource(R.color.teks_utama)
+                                )
+                            }
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            opsiStatusSepeda.forEach { (nilai, label) ->
+                                val terpilih = if (nilai == null) {
+                                    statusSepedaDipilih == null
+                                } else {
+                                    statusSepedaDipilih.equals(nilai, ignoreCase = true)
+                                }
+                                val isPerbaikan = nilai == StatusSepeda.PERBAIKAN
+
+                                FilterChip(
+                                    selected = terpilih,
+                                    onClick = {
+                                        if (!isSedangAksi) {
+                                            statusSepedaDipilih = nilai
+                                        }
+                                    },
+                                    enabled = !isSedangAksi,
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (terpilih) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Normal
+                                            }
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = when {
+                                            terpilih && isPerbaikan -> colorResource(R.color.merah_marun)
+                                            terpilih -> colorResource(R.color.hijau_utama)
+                                            else -> colorResource(R.color.garis_pembatas)
+                                        }
+                                    ),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = colorResource(R.color.latar_krem),
+                                        labelColor = colorResource(R.color.teks_sekunder),
+                                        selectedContainerColor = if (isPerbaikan) {
+                                            colorResource(R.color.merah_muda)
+                                        } else {
+                                            colorResource(R.color.hijau_muda)
+                                        },
+                                        selectedLabelColor = if (isPerbaikan) {
+                                            colorResource(R.color.merah_marun)
+                                        } else {
+                                            colorResource(R.color.hijau_tua)
+                                        }
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         dismissButton = {
@@ -953,8 +1105,11 @@ private fun DialogDetailLaporanSatpam(
         },
         confirmButton = {
             Button(
-                onClick = { onSimpanStatus(statusDipilih) },
-                enabled = adaPerubahanStatus && !isSedangAksi,
+                onClick = {
+                    val statusSepedaKirim = if (isUnitTerkunciTransaksi) null else statusSepedaDipilih
+                    onSimpanStatus(statusDipilih, statusSepedaKirim)
+                },
+                enabled = adaPerubahan && !isSedangAksi,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorResource(R.color.hijau_utama),
@@ -973,7 +1128,7 @@ private fun DialogDetailLaporanSatpam(
                     Text(text = "Menyimpan...")
                 } else {
                     Text(
-                        text = "Simpan Status",
+                        text = "Simpan",
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1013,13 +1168,4 @@ private fun BarisDetailLaporanSatpam(
             modifier = Modifier.weight(1f)
         )
     }
-}
-
-private fun formatWaktuLaporanSatpam(waktuMentah: String?): String {
-    if (waktuMentah.isNullOrBlank()) return "-"
-    return waktuMentah.trim()
-        .replace("T", " ")
-        .substringBefore(".")
-        .removeSuffix("Z")
-        .take(16)
 }
