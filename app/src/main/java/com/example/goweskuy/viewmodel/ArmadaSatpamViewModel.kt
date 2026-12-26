@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DataStasiun
 import com.example.goweskuy.modeldata.RequestStatusSepeda
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.repositori.HasilApi
 import com.example.goweskuy.repositori.RepositoryGowesKuy
 import kotlinx.coroutines.Job
@@ -182,17 +184,25 @@ class ArmadaSatpamViewModel(
     ) {
         if (statusAksi is StatusAksiArmada.Loading) return
 
+        val statusValid = normalisasiStatusManualSepeda(statusBaru)
+        if (statusValid == null) {
+            statusAksi = StatusAksiArmada.Error(
+                "Status sepeda hanya dapat diubah menjadi Tersedia atau Perbaikan."
+            )
+            return
+        }
+
         viewModelScope.launch {
             statusAksi = StatusAksiArmada.Loading
             val request = RequestStatusSepeda(
-                statusSepeda = statusBaru.trim().lowercase(),
+                statusSepeda = statusValid,
                 stasiunId = stasiunId
             )
             when (val hasil = repositoryGowesKuy.ubahStatusSepeda(sepedaId, request)) {
                 is HasilApi.Sukses -> {
                     statusAksi = StatusAksiArmada.Sukses(
                         pesan = hasil.pesan.ifBlank {
-                            "Status sepeda berhasil diubah menjadi $statusBaru."
+                            "Status sepeda berhasil diubah menjadi $statusValid."
                         }
                     )
                     muatDataArmada()
@@ -255,6 +265,14 @@ class ArmadaSatpamViewModel(
         statusAksi = StatusAksiArmada.Idle
     }
 
+    private fun normalisasiStatusManualSepeda(status: String): String? {
+        return when {
+            status.trim().equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> StatusSepeda.TERSEDIA
+            status.trim().equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> StatusSepeda.PERBAIKAN
+            else -> null
+        }
+    }
+
     private fun perbaruiRingkasanJikaTanpaFilter(
         daftarStasiun: List<DataStasiun>,
         daftarSepeda: List<DataSepeda>
@@ -268,18 +286,18 @@ class ArmadaSatpamViewModel(
         ringkasanArmada = ringkasanArmada.copy(
             totalStasiun = if (stasiunTanpaFilter) daftarStasiun.size else ringkasanArmada.totalStasiun,
             stasiunBuka = if (stasiunTanpaFilter) {
-                daftarStasiun.count { it.statusStasiun.trim().lowercase() == "buka" }
+                daftarStasiun.count { it.statusStasiun.trim().equals(StatusStasiun.BUKA, ignoreCase = true) }
             } else {
                 ringkasanArmada.stasiunBuka
             },
             totalSepeda = if (sepedaTanpaFilter) daftarSepeda.size else ringkasanArmada.totalSepeda,
             sepedaTersedia = if (sepedaTanpaFilter) {
-                daftarSepeda.count { it.statusSepeda.trim().lowercase() == "tersedia" }
+                daftarSepeda.count { it.statusSepeda.trim().equals(StatusSepeda.TERSEDIA, ignoreCase = true) }
             } else {
                 ringkasanArmada.sepedaTersedia
             },
             sepedaPerbaikan = if (sepedaTanpaFilter) {
-                daftarSepeda.count { it.statusSepeda.trim().lowercase() == "perbaikan" }
+                daftarSepeda.count { it.statusSepeda.trim().equals(StatusSepeda.PERBAIKAN, ignoreCase = true) }
             } else {
                 ringkasanArmada.sepedaPerbaikan
             }
