@@ -9,6 +9,7 @@ import com.example.goweskuy.modeldata.DataLaporan
 import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataSepeda
 import com.example.goweskuy.modeldata.DetailLaporan
+import com.example.goweskuy.modeldata.StatusPenyewaan
 import com.example.goweskuy.modeldata.UIStateLaporan
 import com.example.goweskuy.modeldata.toRequestLaporan
 import com.example.goweskuy.repositori.HasilApi
@@ -100,12 +101,12 @@ class LaporanMahasiswaViewModel(
     }
 
     private fun terapkanFilter() {
-        val statusAktif = filterStatus?.trim()?.lowercase()
+        val statusAktif = filterStatus?.trim()
         val hasilSaring = if (statusAktif.isNullOrBlank()) {
             cacheSemuaLaporan
         } else {
             cacheSemuaLaporan.filter {
-                it.statusLaporan.trim().lowercase() == statusAktif
+                it.statusLaporan.trim().equals(statusAktif, ignoreCase = true)
             }
         }
         uiStateLaporan = UiStateDaftarLaporanMahasiswa.Sukses(hasilSaring)
@@ -175,8 +176,11 @@ class BuatLaporanViewModel(
 
     fun pilihSepeda(sepedaId: Int, kodeSepeda: String) {
         val penyewaanAktifTerkait = daftarPenyewaanTersimpan.firstOrNull { sewa ->
-            val status = sewa.statusPenyewaan.trim().lowercase()
-            sewa.sepedaId == sepedaId && (status == "dipinjam" || status == "dipesan")
+            val status = sewa.statusPenyewaan.trim()
+            val isAktif = status.equals(StatusPenyewaan.MENUNGGU_KONFIRMASI, ignoreCase = true) ||
+                    status.equals(StatusPenyewaan.AKTIF, ignoreCase = true) ||
+                    status.equals(StatusPenyewaan.MENUNGGU_PENGEMBALIAN, ignoreCase = true)
+            sewa.sepedaId == sepedaId && isAktif
         }?.penyewaanId
 
         perbaruiForm(
@@ -194,15 +198,11 @@ class BuatLaporanViewModel(
         )
     }
 
-    fun ubahJenisKendala(jenisKendala: String) {
-        perbaruiForm(
-            uiStateLaporan.detailLaporan.copy(jenisKendala = jenisKendala)
-        )
-    }
-
     fun ubahDeskripsi(deskripsi: String) {
         perbaruiForm(
-            uiStateLaporan.detailLaporan.copy(deskripsi = deskripsi)
+            uiStateLaporan.detailLaporan.copy(
+                deskripsi = deskripsi.take(MAX_PANJANG_DESKRIPSI)
+            )
         )
     }
 
@@ -210,6 +210,7 @@ class BuatLaporanViewModel(
         if (statusKirim is StatusKirimLaporan.Loading) return
 
         val detail = uiStateLaporan.detailLaporan
+        val panjangDeskripsi = detail.deskripsi.trim().length
         when {
             detail.sepedaId <= 0 -> {
                 statusKirim = StatusKirimLaporan.Error(
@@ -217,15 +218,15 @@ class BuatLaporanViewModel(
                 )
                 return
             }
-            detail.jenisKendala.trim().isBlank() -> {
+            panjangDeskripsi < MIN_PANJANG_DESKRIPSI -> {
                 statusKirim = StatusKirimLaporan.Error(
-                    "Silakan pilih atau isi jenis kendala terlebih dahulu."
+                    "Deskripsi kendala minimal terdiri dari $MIN_PANJANG_DESKRIPSI karakter agar mudah ditindaklanjuti."
                 )
                 return
             }
-            detail.deskripsi.trim().length < 10 -> {
+            panjangDeskripsi > MAX_PANJANG_DESKRIPSI -> {
                 statusKirim = StatusKirimLaporan.Error(
-                    "Deskripsi kendala minimal terdiri dari 10 karakter agar mudah ditindaklanjuti."
+                    "Deskripsi kendala maksimal $MAX_PANJANG_DESKRIPSI karakter."
                 )
                 return
             }
@@ -268,19 +269,12 @@ class BuatLaporanViewModel(
     }
 
     private fun validasiForm(detail: DetailLaporan): Boolean {
-        return detail.sepedaId > 0 &&
-                detail.jenisKendala.trim().isNotBlank() &&
-                detail.deskripsi.trim().length >= 10
+        val panjangDeskripsi = detail.deskripsi.trim().length
+        return detail.sepedaId > 0 && panjangDeskripsi in MIN_PANJANG_DESKRIPSI..MAX_PANJANG_DESKRIPSI
     }
 
     companion object {
-        val OPSI_JENIS_KENDALA = listOf(
-            "Ban Kempes / Bocor",
-            "Rem Bermasalah",
-            "Rantai Lepas / Macet",
-            "Sadel / Stang Longgar",
-            "Kunci / Gembok Rusak",
-            "Lainnya"
-        )
+        const val MIN_PANJANG_DESKRIPSI = 10
+        const val MAX_PANJANG_DESKRIPSI = 300
     }
 }
