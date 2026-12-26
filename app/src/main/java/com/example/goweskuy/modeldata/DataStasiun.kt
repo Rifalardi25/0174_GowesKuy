@@ -9,14 +9,16 @@ data class DataStasiun(
     val stasiunId: Int = 0,
     @SerialName("nama_stasiun")
     val namaStasiun: String = "",
-    @SerialName("lokasi")
-    val lokasi: String = "",
+    @SerialName("keterangan_lokasi")
+    val keteranganLokasi: String = "",
     @SerialName("kapasitas")
     val kapasitas: Int = 0,
     @SerialName("status_stasiun")
-    val statusStasiun: String = "buka",
+    val statusStasiun: String = StatusStasiun.BUKA,
     @SerialName("jumlah_tersedia")
     val jumlahTersedia: Int = 0,
+    @SerialName("slot_kosong")
+    val slotKosong: Int = 0,
     @SerialName("dibuat_pada")
     val dibuatPada: String? = null
 )
@@ -25,8 +27,8 @@ data class DataStasiun(
 data class RequestStasiun(
     @SerialName("nama_stasiun")
     val namaStasiun: String,
-    @SerialName("lokasi")
-    val lokasi: String,
+    @SerialName("keterangan_lokasi")
+    val keteranganLokasi: String,
     @SerialName("kapasitas")
     val kapasitas: Int,
     @SerialName("status_stasiun")
@@ -56,9 +58,9 @@ data class ResponseSingleStasiun(
 data class DetailStasiun(
     val stasiunId: Int = 0,
     val namaStasiun: String = "",
-    val lokasi: String = "",
+    val keteranganLokasi: String = "",
     val kapasitas: String = "",
-    val statusStasiun: String = "buka"
+    val statusStasiun: String = StatusStasiun.BUKA
 )
 
 data class UIStateStasiun(
@@ -68,15 +70,15 @@ data class UIStateStasiun(
 
 fun DetailStasiun.toRequestStasiun(): RequestStasiun = RequestStasiun(
     namaStasiun = namaStasiun.trim(),
-    lokasi = lokasi.trim(),
+    keteranganLokasi = keteranganLokasi.trim(),
     kapasitas = kapasitas.trim().toIntOrNull() ?: 0,
-    statusStasiun = statusStasiun.ifBlank { "buka" }
+    statusStasiun = statusStasiun.ifBlank { StatusStasiun.BUKA }
 )
 
 fun DataStasiun.toDetailStasiun(): DetailStasiun = DetailStasiun(
     stasiunId = stasiunId,
     namaStasiun = namaStasiun,
-    lokasi = lokasi,
+    keteranganLokasi = keteranganLokasi,
     kapasitas = kapasitas.toString(),
     statusStasiun = statusStasiun
 )
