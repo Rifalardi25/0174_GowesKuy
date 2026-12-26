@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.goweskuy.modeldata.DataLaporan
+import com.example.goweskuy.modeldata.StatusLaporan
+import com.example.goweskuy.modeldata.StatusSepeda
 import com.example.goweskuy.repositori.HasilApi
 import com.example.goweskuy.repositori.RepositoryGowesKuy
 import kotlinx.coroutines.Job
@@ -13,8 +15,8 @@ import kotlinx.coroutines.launch
 
 data class RingkasanLaporan(
     val totalLaporan: Int = 0,
-    val jumlahMenunggu: Int = 0,
-    val jumlahDiproses: Int = 0,
+    val jumlahBaru: Int = 0,
+    val jumlahDitindaklanjuti: Int = 0,
     val jumlahSelesai: Int = 0
 )
 
@@ -109,21 +111,33 @@ class LaporanSatpamViewModel(
         }
     }
 
-    fun ubahStatusLaporan(laporanId: Int, statusBaru: String) {
+    fun ubahStatusLaporan(
+        laporanId: Int,
+        statusBaru: String,
+        statusSepeda: String? = null
+    ) {
         if (statusAksi is StatusAksiLaporanSatpam.Loading) return
 
-        val statusNormal = statusBaru.trim().lowercase()
-        if (statusNormal !in OPSI_STATUS_LAPORAN) {
+        val statusValid = normalisasiStatusLaporan(statusBaru)
+        if (statusValid == null) {
             statusAksi = StatusAksiLaporanSatpam.Error(
-                "Status laporan tidak valid. Pilih menunggu, diproses, atau selesai."
+                "Status laporan tidak valid. Pilih Baru, Ditindaklanjuti, atau Selesai."
             )
             return
         }
 
+        val statusSepedaValid = statusSepeda?.trim()?.takeIf { it.isNotEmpty() }?.let { kandidat ->
+            when {
+                kandidat.equals(StatusSepeda.TERSEDIA, ignoreCase = true) -> StatusSepeda.TERSEDIA
+                kandidat.equals(StatusSepeda.PERBAIKAN, ignoreCase = true) -> StatusSepeda.PERBAIKAN
+                else -> null
+            }
+        }
+
         val laporanSaatIni = cacheDaftarLaporan.firstOrNull { it.laporanId == laporanId }
             ?: laporanDipilih?.takeIf { it.laporanId == laporanId }
-        val statusLama = laporanSaatIni?.statusLaporan?.trim()?.lowercase()
-        if (statusLama == statusNormal) {
+        val statusLama = laporanSaatIni?.statusLaporan?.let { normalisasiStatusLaporan(it) }
+        if (statusLama == statusValid && statusSepedaValid == null) {
             return
         }
 
@@ -132,17 +146,18 @@ class LaporanSatpamViewModel(
             when (
                 val hasil = repositoryGowesKuy.ubahStatusLaporan(
                     id = laporanId,
-                    statusLaporan = statusNormal
+                    statusLaporan = statusValid,
+                    statusSepeda = statusSepedaValid
                 )
             ) {
                 is HasilApi.Sukses -> {
-                    if (!filterStatus.isNullOrBlank() && statusLama != null) {
-                        sesuaikanRingkasanLokal(statusLama, statusNormal)
+                    if (!filterStatus.isNullOrBlank() && statusLama != null && statusLama != statusValid) {
+                        sesuaikanRingkasanLokal(statusLama, statusValid)
                     }
                     tutupDetailLaporan()
                     statusAksi = StatusAksiLaporanSatpam.Sukses(
                         pesan = hasil.pesan.ifBlank {
-                            "Status laporan berhasil diubah menjadi $statusNormal."
+                            "Status laporan berhasil diubah menjadi $statusValid."
                         }
                     )
                     muatDataLaporan()
@@ -161,6 +176,15 @@ class LaporanSatpamViewModel(
         statusAksi = StatusAksiLaporanSatpam.Idle
     }
 
+    private fun normalisasiStatusLaporan(status: String): String? {
+        return when {
+            status.trim().equals(StatusLaporan.BARU, ignoreCase = true) -> StatusLaporan.BARU
+            status.trim().equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true) -> StatusLaporan.DITINDAKLANJUTI
+            status.trim().equals(StatusLaporan.SELESAI, ignoreCase = true) -> StatusLaporan.SELESAI
+            else -> null
+        }
+    }
+
     private fun terapkanPencarianLokal() {
         val kueri = kataKunciPencarian.trim().lowercase()
         val hasilSaring = if (kueri.isBlank()) {
@@ -168,7 +192,6 @@ class LaporanSatpamViewModel(
         } else {
             cacheDaftarLaporan.filter { laporan ->
                 listOfNotNull(
-                    laporan.jenisKendala,
                     laporan.deskripsi,
                     laporan.kodeSepeda,
                     laporan.merkSepeda,
@@ -186,43 +209,47 @@ class LaporanSatpamViewModel(
 
         ringkasanLaporan = RingkasanLaporan(
             totalLaporan = daftarLaporan.size,
-            jumlahMenunggu = daftarLaporan.count {
-                it.statusLaporan.trim().lowercase() == "menunggu"
+            jumlahBaru = daftarLaporan.count {
+                it.statusLaporan.trim().equals(StatusLaporan.BARU, ignoreCase = true)
             },
-            jumlahDiproses = daftarLaporan.count {
-                it.statusLaporan.trim().lowercase() == "diproses"
+            jumlahDitindaklanjuti = daftarLaporan.count {
+                it.statusLaporan.trim().equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true)
             },
             jumlahSelesai = daftarLaporan.count {
-                it.statusLaporan.trim().lowercase() == "selesai"
+                it.statusLaporan.trim().equals(StatusLaporan.SELESAI, ignoreCase = true)
             }
         )
     }
 
     private fun sesuaikanRingkasanLokal(statusLama: String, statusBaru: String) {
-        var menunggu = ringkasanLaporan.jumlahMenunggu
-        var diproses = ringkasanLaporan.jumlahDiproses
+        var baru = ringkasanLaporan.jumlahBaru
+        var ditindaklanjuti = ringkasanLaporan.jumlahDitindaklanjuti
         var selesai = ringkasanLaporan.jumlahSelesai
 
         when (statusLama) {
-            "menunggu" -> menunggu = (menunggu - 1).coerceAtLeast(0)
-            "diproses" -> diproses = (diproses - 1).coerceAtLeast(0)
-            "selesai" -> selesai = (selesai - 1).coerceAtLeast(0)
+            StatusLaporan.BARU -> baru = (baru - 1).coerceAtLeast(0)
+            StatusLaporan.DITINDAKLANJUTI -> ditindaklanjuti = (ditindaklanjuti - 1).coerceAtLeast(0)
+            StatusLaporan.SELESAI -> selesai = (selesai - 1).coerceAtLeast(0)
         }
 
         when (statusBaru) {
-            "menunggu" -> menunggu += 1
-            "diproses" -> diproses += 1
-            "selesai" -> selesai += 1
+            StatusLaporan.BARU -> baru += 1
+            StatusLaporan.DITINDAKLANJUTI -> ditindaklanjuti += 1
+            StatusLaporan.SELESAI -> selesai += 1
         }
 
         ringkasanLaporan = ringkasanLaporan.copy(
-            jumlahMenunggu = menunggu,
-            jumlahDiproses = diproses,
+            jumlahBaru = baru,
+            jumlahDitindaklanjuti = ditindaklanjuti,
             jumlahSelesai = selesai
         )
     }
 
     companion object {
-        val OPSI_STATUS_LAPORAN = listOf("menunggu", "diproses", "selesai")
+        val OPSI_STATUS_LAPORAN = listOf(
+            StatusLaporan.BARU,
+            StatusLaporan.DITINDAKLANJUTI,
+            StatusLaporan.SELESAI
+        )
     }
 }
