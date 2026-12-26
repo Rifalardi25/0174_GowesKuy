@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Info
@@ -32,9 +34,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,7 +65,10 @@ import com.example.goweskuy.R
 import com.example.goweskuy.modeldata.DataPenyewaan
 import com.example.goweskuy.modeldata.DataStasiun
 import com.example.goweskuy.modeldata.DetailPengembalian
+import com.example.goweskuy.modeldata.StatusPenyewaan
+import com.example.goweskuy.modeldata.StatusSepeda
 import com.example.goweskuy.modeldata.formatDurasi
+import com.example.goweskuy.modeldata.formatWaktuWib
 import com.example.goweskuy.uicontroller.route.DestinasiTransaksiSatpam
 import com.example.goweskuy.viewmodel.PenyediaViewModel
 import com.example.goweskuy.viewmodel.RingkasanTransaksi
@@ -85,6 +93,7 @@ fun HalamanTransaksiSatpam(
 
     var sudahPernahTampil by rememberSaveable { mutableStateOf(false) }
     var idKonfirmasiAmbil by rememberSaveable { mutableStateOf<Int?>(null) }
+    var idTolakKonfirmasi by rememberSaveable { mutableStateOf<Int?>(null) }
     var idTransaksiDiproses by rememberSaveable { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(Unit) {
@@ -134,15 +143,20 @@ fun HalamanTransaksiSatpam(
 
     val daftarFilterStatus = listOf(
         null to "Semua",
-        "dipesan" to "Dipesan",
-        "dipinjam" to "Dipinjam",
-        "selesai" to "Selesai",
-        "dibatalkan" to "Dibatalkan"
+        StatusPenyewaan.MENUNGGU_KONFIRMASI to "Menunggu Konfirmasi",
+        StatusPenyewaan.AKTIF to "Aktif",
+        StatusPenyewaan.MENUNGGU_PENGEMBALIAN to "Menunggu Pengembalian",
+        StatusPenyewaan.SELESAI to "Selesai",
+        StatusPenyewaan.DIBATALKAN to "Dibatalkan"
     )
 
-    val penyewaanKonfirmasiAmbil = (uiState as? UiStateTransaksiSatpam.Sukses)
+    val dataSukses = uiState as? UiStateTransaksiSatpam.Sukses
+    val penyewaanKonfirmasiAmbil = dataSukses
         ?.daftarPenyewaan
         ?.firstOrNull { it.penyewaanId == idKonfirmasiAmbil }
+    val penyewaanTolakKonfirmasi = dataSukses
+        ?.daftarPenyewaan
+        ?.firstOrNull { it.penyewaanId == idTolakKonfirmasi }
 
     Scaffold(
         modifier = modifier,
@@ -217,7 +231,7 @@ fun HalamanTransaksiSatpam(
                             deskripsi = if (adaFilter) {
                                 "Tidak ada transaksi yang cocok dengan kata kunci pencarian atau filter status saat ini."
                             } else {
-                                "Pesanan dan peminjaman sepeda dari mahasiswa akan tampil di sini untuk diverifikasi petugas."
+                                "Pengajuan dan peminjaman sepeda dari mahasiswa akan tampil di sini untuk diverifikasi petugas."
                             },
                             ikon = if (adaFilter) {
                                 Icons.Rounded.SearchOff
@@ -236,8 +250,10 @@ fun HalamanTransaksiSatpam(
                         )
                     } else {
                         val jumlahPerluTindakan = uiState.daftarPenyewaan.count {
-                            val status = it.statusPenyewaan.trim().lowercase()
-                            status == "dipesan" || status == "dipinjam"
+                            val status = it.statusPenyewaan.trim()
+                            status.equals(StatusPenyewaan.MENUNGGU_KONFIRMASI, ignoreCase = true) ||
+                                    status.equals(StatusPenyewaan.AKTIF, ignoreCase = true) ||
+                                    status.equals(StatusPenyewaan.MENUNGGU_PENGEMBALIAN, ignoreCase = true)
                         }
 
                         LazyColumn(
@@ -276,9 +292,9 @@ fun HalamanTransaksiSatpam(
                                     )
                                     Text(
                                         text = if (jumlahPerluTindakan > 0) {
-                                            "$jumlahPerluTindakan transaksi aktif"
+                                            "$jumlahPerluTindakan transaksi berjalan"
                                         } else {
-                                            "Tidak ada transaksi aktif"
+                                            "Tidak ada transaksi berjalan"
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
@@ -303,6 +319,10 @@ fun HalamanTransaksiSatpam(
                                     onKonfirmasiAmbilClick = {
                                         viewModel.resetStatusAksi()
                                         idKonfirmasiAmbil = penyewaan.penyewaanId
+                                    },
+                                    onTolakPesananClick = {
+                                        viewModel.resetStatusAksi()
+                                        idTolakKonfirmasi = penyewaan.penyewaanId
                                     },
                                     onKonfirmasiKembaliClick = {
                                         viewModel.resetStatusAksi()
@@ -338,6 +358,27 @@ fun HalamanTransaksiSatpam(
         )
     }
 
+    if (penyewaanTolakKonfirmasi != null) {
+        val namaPeminjam = penyewaanTolakKonfirmasi.namaLengkap?.ifBlank { "Mahasiswa" }
+            ?: "Mahasiswa"
+        val nimPeminjam = penyewaanTolakKonfirmasi.nim?.ifBlank { "-" } ?: "-"
+
+        DialogKonfirmasiGowesKuy(
+            judul = "Tolak Pengajuan Peminjaman?",
+            pesan = "Pengajuan unit ${penyewaanTolakKonfirmasi.kodeSepeda ?: "-"} atas nama $namaPeminjam ($nimPeminjam) akan dibatalkan dan unit sepeda langsung dikembalikan ke status Tersedia.",
+            teksKonfirmasi = "Ya, Tolak",
+            teksBatal = stringResource(R.string.no),
+            isDestruktif = true,
+            onKonfirmasi = {
+                val targetId = penyewaanTolakKonfirmasi.penyewaanId
+                idTolakKonfirmasi = null
+                idTransaksiDiproses = targetId
+                viewModel.tolakPesanan(targetId)
+            },
+            onBatal = { idTolakKonfirmasi = null }
+        )
+    }
+
     if (transaksiKembali != null) {
         DialogKonfirmasiPengembalian(
             penyewaan = transaksiKembali,
@@ -352,6 +393,9 @@ fun HalamanTransaksiSatpam(
                     stasiunId = stasiun.stasiunId,
                     namaStasiun = stasiun.namaStasiun
                 )
+            },
+            onUbahKondisiSepeda = { kondisi ->
+                viewModel.ubahKondisiSepeda(kondisi)
             },
             onKonfirmasi = {
                 idTransaksiDiproses = transaksiKembali.penyewaanId
@@ -379,21 +423,28 @@ private fun KartuRingkasanTransaksiSatpam(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             ItemMetrikTransaksi(
-                label = "Dipesan",
-                nilai = "${ringkasan.jumlahDipesan}",
+                label = "Ambil",
+                nilai = "${ringkasan.jumlahMenungguKonfirmasi}",
                 warnaAksen = colorResource(R.color.kuning_tua),
                 warnaLatar = colorResource(R.color.kuning_muda),
                 modifier = Modifier.weight(1f)
             )
             ItemMetrikTransaksi(
-                label = "Dipinjam",
-                nilai = "${ringkasan.jumlahDipinjam}",
+                label = "Aktif",
+                nilai = "${ringkasan.jumlahAktif}",
                 warnaAksen = colorResource(R.color.status_dipinjam),
                 warnaLatar = colorResource(R.color.hijau_muda),
+                modifier = Modifier.weight(1f)
+            )
+            ItemMetrikTransaksi(
+                label = "Kembali",
+                nilai = "${ringkasan.jumlahMenungguPengembalian}",
+                warnaAksen = colorResource(R.color.kuning_tua),
+                warnaLatar = colorResource(R.color.kuning_muda),
                 modifier = Modifier.weight(1f)
             )
             ItemMetrikTransaksi(
@@ -421,7 +472,7 @@ private fun ItemMetrikTransaksi(
         color = warnaLatar
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -450,9 +501,21 @@ private fun KartuTransaksiSatpam(
     isSedangAksi: Boolean,
     isKartuIniDiproses: Boolean,
     onKonfirmasiAmbilClick: () -> Unit,
+    onTolakPesananClick: () -> Unit,
     onKonfirmasiKembaliClick: () -> Unit
 ) {
-    val statusNormal = penyewaan.statusPenyewaan.trim().lowercase()
+    val statusTrim = penyewaan.statusPenyewaan.trim()
+    val isMenungguKonfirmasi = statusTrim.equals(
+        StatusPenyewaan.MENUNGGU_KONFIRMASI,
+        ignoreCase = true
+    )
+    val isAktif = statusTrim.equals(StatusPenyewaan.AKTIF, ignoreCase = true)
+    val isMenungguPengembalian = statusTrim.equals(
+        StatusPenyewaan.MENUNGGU_PENGEMBALIAN,
+        ignoreCase = true
+    )
+    val isSelesai = statusTrim.equals(StatusPenyewaan.SELESAI, ignoreCase = true)
+    val isDibatalkan = statusTrim.equals(StatusPenyewaan.DIBATALKAN, ignoreCase = true)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -473,10 +536,10 @@ private fun KartuTransaksiSatpam(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = when (statusNormal) {
-                        "dipesan" -> colorResource(R.color.kuning_muda)
-                        "dipinjam", "selesai" -> colorResource(R.color.hijau_muda)
-                        "dibatalkan" -> colorResource(R.color.merah_muda)
+                    color = when {
+                        isMenungguKonfirmasi || isMenungguPengembalian -> colorResource(R.color.kuning_muda)
+                        isAktif || isSelesai -> colorResource(R.color.hijau_muda)
+                        isDibatalkan -> colorResource(R.color.merah_muda)
                         else -> colorResource(R.color.latar_permukaan_hangat)
                     },
                     modifier = Modifier.size(44.dp)
@@ -485,11 +548,11 @@ private fun KartuTransaksiSatpam(
                         Icon(
                             imageVector = Icons.Rounded.PedalBike,
                             contentDescription = null,
-                            tint = when (statusNormal) {
-                                "dipesan" -> colorResource(R.color.kuning_tua)
-                                "dipinjam" -> colorResource(R.color.status_dipinjam)
-                                "selesai" -> colorResource(R.color.hijau_utama)
-                                "dibatalkan" -> colorResource(R.color.merah_marun)
+                            tint = when {
+                                isMenungguKonfirmasi || isMenungguPengembalian -> colorResource(R.color.kuning_tua)
+                                isAktif -> colorResource(R.color.status_dipinjam)
+                                isSelesai -> colorResource(R.color.hijau_utama)
+                                isDibatalkan -> colorResource(R.color.merah_marun)
                                 else -> colorResource(R.color.teks_sekunder)
                             },
                             modifier = Modifier.size(22.dp)
@@ -580,16 +643,16 @@ private fun KartuTransaksiSatpam(
                 if (!penyewaan.namaStasiunTujuan.isNullOrBlank()) {
                     BarisDetailTransaksiSatpam(
                         ikon = Icons.Rounded.LocationOn,
-                        label = "Stasiun Kembali",
+                        label = "Stasiun Tujuan",
                         nilai = penyewaan.namaStasiunTujuan
                     )
                 }
 
-                if (!penyewaan.waktuPesan.isNullOrBlank()) {
+                if (!penyewaan.waktuPengajuan.isNullOrBlank()) {
                     BarisDetailTransaksiSatpam(
                         ikon = Icons.Rounded.Schedule,
-                        label = "Waktu Pesan",
-                        nilai = formatWaktuTransaksiSatpam(penyewaan.waktuPesan)
+                        label = "Waktu Pengajuan",
+                        nilai = formatWaktuWib(penyewaan.waktuPengajuan)
                     )
                 }
 
@@ -597,7 +660,7 @@ private fun KartuTransaksiSatpam(
                     BarisDetailTransaksiSatpam(
                         ikon = Icons.Rounded.Schedule,
                         label = "Waktu Mulai",
-                        nilai = formatWaktuTransaksiSatpam(penyewaan.waktuMulai)
+                        nilai = formatWaktuWib(penyewaan.waktuMulai)
                     )
                 }
 
@@ -605,11 +668,11 @@ private fun KartuTransaksiSatpam(
                     BarisDetailTransaksiSatpam(
                         ikon = Icons.Rounded.Schedule,
                         label = "Waktu Selesai",
-                        nilai = formatWaktuTransaksiSatpam(penyewaan.waktuSelesai)
+                        nilai = formatWaktuWib(penyewaan.waktuSelesai)
                     )
                 }
 
-                if (penyewaan.durasiMenit != null || statusNormal == "selesai") {
+                if (penyewaan.durasiMenit != null || isSelesai) {
                     BarisDetailTransaksiSatpam(
                         ikon = Icons.Rounded.Timer,
                         label = "Durasi Sewa",
@@ -618,10 +681,111 @@ private fun KartuTransaksiSatpam(
                 }
             }
 
-            when (statusNormal) {
-                "dipesan" -> {
+            when {
+                isMenungguKonfirmasi -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onTolakPesananClick,
+                            enabled = !isSedangAksi,
+                            modifier = Modifier.weight(0.9f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (!isSedangAksi) {
+                                    colorResource(R.color.merah_marun)
+                                } else {
+                                    colorResource(R.color.garis_pembatas)
+                                }
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = colorResource(R.color.merah_muda),
+                                contentColor = colorResource(R.color.merah_marun),
+                                disabledContentColor = colorResource(R.color.teks_petunjuk)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Cancel,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Tolak",
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Button(
+                            onClick = onKonfirmasiAmbilClick,
+                            enabled = !isSedangAksi,
+                            modifier = Modifier.weight(1.3f),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colorResource(R.color.hijau_utama),
+                                contentColor = colorResource(R.color.white),
+                                disabledContainerColor = colorResource(R.color.garis_pembatas),
+                                disabledContentColor = colorResource(R.color.teks_petunjuk)
+                            )
+                        ) {
+                            if (isKartuIniDiproses) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colorResource(R.color.white)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Memproses...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Serahkan",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                isMenungguPengembalian -> {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = colorResource(R.color.kuning_muda),
+                        border = BorderStroke(1.dp, colorResource(R.color.kuning_emas))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = colorResource(R.color.kuning_tua),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Mahasiswa mengajukan pengembalian ke ${penyewaan.namaStasiunTujuan ?: "stasiun tujuan"}. Periksa fisik unit dan kunci sebelum menyelesaikan transaksi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorResource(R.color.teks_utama)
+                            )
+                        }
+                    }
+
                     Button(
-                        onClick = onKonfirmasiAmbilClick,
+                        onClick = onKonfirmasiKembaliClick,
                         enabled = !isSedangAksi,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -639,23 +803,23 @@ private fun KartuTransaksiSatpam(
                                 color = colorResource(R.color.white)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Memproses Pengambilan...")
+                            Text(text = "Menyelesaikan...")
                         } else {
                             Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
+                                imageVector = Icons.Rounded.DoneAll,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Konfirmasi Pengambilan",
+                                text = "Verifikasi & Selesaikan",
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
 
-                "dipinjam" -> {
+                isAktif -> {
                     Button(
                         onClick = onKonfirmasiKembaliClick,
                         enabled = !isSedangAksi,
@@ -668,16 +832,26 @@ private fun KartuTransaksiSatpam(
                             disabledContentColor = colorResource(R.color.teks_petunjuk)
                         )
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DoneAll,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Selesaikan Pengembalian",
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (isKartuIniDiproses) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = colorResource(R.color.white)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = "Menyelesaikan...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.DoneAll,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Selesaikan Pengembalian",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -706,7 +880,7 @@ private fun BarisDetailTransaksiSatpam(
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = colorResource(R.color.teks_sekunder),
-            modifier = Modifier.width(102.dp)
+            modifier = Modifier.width(106.dp)
         )
         Text(
             text = nilai,
@@ -728,9 +902,14 @@ private fun DialogKonfirmasiPengembalian(
     isSedangAksi: Boolean,
     pesanError: String?,
     onPilihStasiun: (DataStasiun) -> Unit,
+    onUbahKondisiSepeda: (String) -> Unit,
     onKonfirmasi: () -> Unit,
     onTutup: () -> Unit
 ) {
+    val stasiunTerpilihValid = daftarStasiunBuka.any {
+        it.stasiunId == detailPengembalian.stasiunTujuanId && it.slotKosong > 0
+    }
+
     AlertDialog(
         onDismissRequest = {
             if (!isSedangAksi) {
@@ -763,8 +942,9 @@ private fun DialogKonfirmasiPengembalian(
                 }
 
                 Text(
-                    text = "Pilih stasiun tujuan (berstatus buka) tempat sepeda dikembalikan:",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Stasiun tujuan pengembalian (berstatus buka):",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = colorResource(R.color.teks_utama)
                 )
 
@@ -797,28 +977,31 @@ private fun DialogKonfirmasiPengembalian(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 240.dp),
+                            .heightIn(max = 190.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(
                             items = daftarStasiunBuka,
                             key = { it.stasiunId }
                         ) { stasiun ->
+                            val punyaSlot = stasiun.slotKosong > 0
                             val terpilih = detailPengembalian.stasiunTujuanId == stasiun.stasiunId
+                            val isDiajukan = penyewaan.stasiunTujuanId == stasiun.stasiunId
                             val isStasiunAsal = stasiun.stasiunId == penyewaan.stasiunAsalId
 
                             Surface(
                                 onClick = {
-                                    if (!isSedangAksi) {
+                                    if (!isSedangAksi && punyaSlot) {
                                         onPilihStasiun(stasiun)
                                     }
                                 },
+                                enabled = !isSedangAksi && punyaSlot,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (terpilih) {
-                                    colorResource(R.color.hijau_muda)
-                                } else {
-                                    colorResource(R.color.latar_krem)
+                                color = when {
+                                    terpilih -> colorResource(R.color.hijau_muda)
+                                    !punyaSlot -> colorResource(R.color.latar_permukaan_hangat)
+                                    else -> colorResource(R.color.latar_krem)
                                 },
                                 border = BorderStroke(
                                     width = if (terpilih) 1.5.dp else 1.dp,
@@ -848,12 +1031,35 @@ private fun DialogKonfirmasiPengembalian(
                                                 text = stasiun.namaStasiun,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = colorResource(R.color.teks_utama),
+                                                color = if (punyaSlot) {
+                                                    colorResource(R.color.teks_utama)
+                                                } else {
+                                                    colorResource(R.color.teks_petunjuk)
+                                                },
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            if (isStasiunAsal) {
+                                            if (isDiajukan) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = colorResource(R.color.kuning_muda),
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        colorResource(R.color.kuning_emas)
+                                                    )
+                                                ) {
+                                                    Text(
+                                                        text = "Diajukan",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colorResource(R.color.kuning_tua),
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 6.dp,
+                                                            vertical = 1.dp
+                                                        )
+                                                    )
+                                                }
+                                            } else if (isStasiunAsal) {
                                                 Surface(
                                                     shape = RoundedCornerShape(50),
                                                     color = colorResource(R.color.latar_permukaan_hangat),
@@ -875,11 +1081,25 @@ private fun DialogKonfirmasiPengembalian(
                                             }
                                         }
                                         Text(
-                                            text = "${stasiun.lokasi} • ${stasiun.jumlahTersedia}/${stasiun.kapasitas} siap",
+                                            text = stasiun.keteranganLokasi,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colorResource(R.color.teks_sekunder),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (punyaSlot) {
+                                                "${stasiun.slotKosong} slot parkir kosong"
+                                            } else {
+                                                "Slot parkir penuh"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (punyaSlot) {
+                                                colorResource(R.color.hijau_utama)
+                                            } else {
+                                                colorResource(R.color.merah_marun)
+                                            }
                                         )
                                     }
 
@@ -893,6 +1113,92 @@ private fun DialogKonfirmasiPengembalian(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colorResource(R.color.garis_pembatas))
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Kondisi Fisik Sepeda Saat Kembali:",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colorResource(R.color.teks_utama)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TransaksiSatpamViewModel.OPSI_KONDISI_SEPEDA.forEach { opsi ->
+                            val isPerbaikan = opsi.equals(StatusSepeda.PERBAIKAN, ignoreCase = true)
+                            val terpilih = detailPengembalian.kondisiSepeda.trim().equals(
+                                opsi,
+                                ignoreCase = true
+                            )
+                            FilterChip(
+                                selected = terpilih,
+                                onClick = {
+                                    if (!isSedangAksi) {
+                                        onUbahKondisiSepeda(opsi)
+                                    }
+                                },
+                                enabled = !isSedangAksi,
+                                modifier = Modifier.weight(1f),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isPerbaikan) {
+                                            Icons.Rounded.Build
+                                        } else {
+                                            Icons.Rounded.CheckCircle
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = if (isPerbaikan) "Perbaikan" else "Layak",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (terpilih) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = when {
+                                        terpilih && isPerbaikan -> colorResource(R.color.merah_marun)
+                                        terpilih -> colorResource(R.color.hijau_utama)
+                                        else -> colorResource(R.color.garis_pembatas)
+                                    }
+                                ),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = colorResource(R.color.latar_krem),
+                                    labelColor = colorResource(R.color.teks_sekunder),
+                                    iconColor = colorResource(R.color.teks_sekunder),
+                                    selectedContainerColor = if (isPerbaikan) {
+                                        colorResource(R.color.merah_muda)
+                                    } else {
+                                        colorResource(R.color.hijau_muda)
+                                    },
+                                    selectedLabelColor = if (isPerbaikan) {
+                                        colorResource(R.color.merah_marun)
+                                    } else {
+                                        colorResource(R.color.hijau_tua)
+                                    },
+                                    selectedLeadingIconColor = if (isPerbaikan) {
+                                        colorResource(R.color.merah_marun)
+                                    } else {
+                                        colorResource(R.color.hijau_utama)
+                                    }
+                                )
+                            )
                         }
                     }
                 }
@@ -912,9 +1218,7 @@ private fun DialogKonfirmasiPengembalian(
         confirmButton = {
             Button(
                 onClick = onKonfirmasi,
-                enabled = detailPengembalian.stasiunTujuanId > 0 &&
-                        daftarStasiunBuka.isNotEmpty() &&
-                        !isSedangAksi,
+                enabled = stasiunTerpilihValid && !isSedangAksi,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorResource(R.color.hijau_utama),
@@ -940,13 +1244,4 @@ private fun DialogKonfirmasiPengembalian(
             }
         }
     )
-}
-
-private fun formatWaktuTransaksiSatpam(waktuMentah: String?): String {
-    if (waktuMentah.isNullOrBlank()) return "-"
-    return waktuMentah.trim()
-        .replace("T", " ")
-        .substringBefore(".")
-        .removeSuffix("Z")
-        .take(16)
 }
