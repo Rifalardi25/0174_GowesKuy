@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.goweskuy.R
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiEditStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiTambahStasiun
 import com.example.goweskuy.viewmodel.FormStasiunViewModel
@@ -165,8 +166,8 @@ fun HalamanFormStasiun(
             is UiStateMuatForm.Siap -> {
                 val namaKurang = detail.namaStasiun.isNotEmpty() &&
                         detail.namaStasiun.trim().length < 3
-                val lokasiKurang = detail.lokasi.isNotEmpty() &&
-                        detail.lokasi.trim().length < 3
+                val lokasiKurang = detail.keteranganLokasi.isNotEmpty() &&
+                        detail.keteranganLokasi.trim().length < 3
                 val kapasitasAngka = detail.kapasitas.trim().toIntOrNull()
                 val kapasitasTidakValid = detail.kapasitas.isNotEmpty() &&
                         (kapasitasAngka == null || kapasitasAngka <= 0)
@@ -199,7 +200,7 @@ fun HalamanFormStasiun(
                             )
                             Text(
                                 text = if (isModeEdit) {
-                                    "Perbarui nama, titik lokasi, kapasitas rak, atau status operasional stasiun sesuai kondisi lapangan terbaru."
+                                    "Perbarui nama, keterangan lokasi, kapasitas rak, atau status operasional stasiun sesuai kondisi lapangan terbaru."
                                 } else {
                                     "Lengkapi identitas titik parkir sepeda kampus yang baru agar segera tampil pada daftar armada mahasiswa."
                                 },
@@ -274,12 +275,12 @@ fun HalamanFormStasiun(
                             )
 
                             OutlinedTextField(
-                                value = detail.lokasi,
-                                onValueChange = { viewModel.ubahLokasi(it) },
+                                value = detail.keteranganLokasi,
+                                onValueChange = { viewModel.ubahKeteranganLokasi(it) },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isMenyimpan,
                                 isError = lokasiKurang,
-                                label = { Text(text = "Lokasi Stasiun *") },
+                                label = { Text(text = "Keterangan Lokasi *") },
                                 placeholder = {
                                     Text(
                                         text = "Contoh: Sisi timur lobi Gedung AR Fachruddin B",
@@ -296,7 +297,7 @@ fun HalamanFormStasiun(
                                 supportingText = {
                                     Text(
                                         text = if (lokasiKurang) {
-                                            "Lokasi stasiun minimal terdiri dari 3 karakter."
+                                            "Keterangan lokasi stasiun minimal terdiri dari 3 karakter."
                                         } else {
                                             "Tuliskan patokan gedung atau area terdekat."
                                         },
@@ -385,8 +386,10 @@ fun HalamanFormStasiun(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     FormStasiunViewModel.OPSI_STATUS_STASIUN.forEach { opsi ->
-                                        val isTerpilih =
-                                            detail.statusStasiun.trim().lowercase() == opsi
+                                        val isTerpilih = detail.statusStasiun.trim().equals(
+                                            opsi,
+                                            ignoreCase = true
+                                        )
                                         KartuOpsiStatusStasiun(
                                             status = opsi,
                                             terpilih = isTerpilih,
@@ -467,7 +470,7 @@ private fun KartuOpsiStatusStasiun(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isBuka = status.trim().lowercase() == "buka"
+    val isBuka = status.trim().equals(StatusStasiun.BUKA, ignoreCase = true)
     val warnaAksen = if (isBuka) {
         colorResource(R.color.hijau_utama)
     } else {
