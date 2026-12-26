@@ -1,6 +1,7 @@
 package com.example.goweskuy.local
 
 import android.content.Context
+import com.example.goweskuy.modeldata.formatWaktuWib
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,15 +33,17 @@ class BuktiSewaStorage(private val context: Context) {
         kodeSepeda: String,
         stasiunAsal: String,
         stasiunTujuan: String,
-        waktuMulai: String,
-        waktuSelesai: String,
+        waktuMulai: String?,
+        waktuSelesai: String?,
         durasi: String,
         statusPenyewaan: String
     ): File {
         val formatter = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.forLanguageTag("id-ID")).apply {
             timeZone = TimeZone.getTimeZone("Asia/Jakarta")
         }
-        val waktuCetak = formatter.format(Date())
+        val waktuCetak = "${formatter.format(Date())} WIB"
+        val waktuMulaiWib = formatWaktuWib(waktuMulai)
+        val waktuSelesaiWib = formatWaktuWib(waktuSelesai)
 
         val isiBukti = buildString {
             appendLine("====================================")
@@ -52,12 +55,12 @@ class BuktiSewaStorage(private val context: Context) {
             appendLine("Kode Sepeda    : $kodeSepeda")
             appendLine("Stasiun Asal   : $stasiunAsal")
             appendLine("Stasiun Tujuan : $stasiunTujuan")
-            appendLine("Waktu Mulai    : $waktuMulai WIB")
-            appendLine("Waktu Selesai  : $waktuSelesai WIB")
+            appendLine("Waktu Mulai    : $waktuMulaiWib")
+            appendLine("Waktu Selesai  : $waktuSelesaiWib")
             appendLine("Durasi Sewa    : $durasi")
             appendLine("Status         : $statusPenyewaan")
             appendLine("====================================")
-            appendLine("Disimpan pada  : $waktuCetak WIB")
+            appendLine("Disimpan pada  : $waktuCetak")
         }
 
         val file = File(direktoriBukti, buatNamaBerkas(penyewaanId))
