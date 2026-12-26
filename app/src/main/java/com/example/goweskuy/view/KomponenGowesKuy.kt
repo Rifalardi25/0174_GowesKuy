@@ -53,8 +53,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -70,6 +70,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.goweskuy.R
+import com.example.goweskuy.modeldata.StatusLaporan
+import com.example.goweskuy.modeldata.StatusPenyewaan
+import com.example.goweskuy.modeldata.StatusSepeda
+import com.example.goweskuy.modeldata.StatusStasiun
 import com.example.goweskuy.uicontroller.route.DestinasiArmadaSatpam
 import com.example.goweskuy.uicontroller.route.DestinasiBerandaMahasiswa
 import com.example.goweskuy.uicontroller.route.DestinasiLaporanMahasiswa
@@ -242,28 +246,36 @@ fun BadgeStatusGowesKuy(
     status: String,
     modifier: Modifier = Modifier
 ) {
-    val statusNormal = status.trim().lowercase()
+    val statusTrim = status.trim()
     val warnaTeks: Color
     val warnaLatar: Color
 
-    when (statusNormal) {
-        "tersedia", "buka" -> {
+    when {
+        statusTrim.equals(StatusSepeda.TERSEDIA, ignoreCase = true) ||
+                statusTrim.equals(StatusStasiun.BUKA, ignoreCase = true) -> {
             warnaTeks = colorResource(R.color.status_tersedia)
             warnaLatar = colorResource(R.color.hijau_muda)
         }
-        "selesai" -> {
+        statusTrim.equals(StatusPenyewaan.SELESAI, ignoreCase = true) ||
+                statusTrim.equals(StatusLaporan.SELESAI, ignoreCase = true) -> {
             warnaTeks = colorResource(R.color.hijau_utama)
             warnaLatar = colorResource(R.color.hijau_muda)
         }
-        "dipinjam" -> {
+        statusTrim.equals(StatusSepeda.DIPINJAM, ignoreCase = true) ||
+                statusTrim.equals(StatusPenyewaan.AKTIF, ignoreCase = true) -> {
             warnaTeks = colorResource(R.color.status_dipinjam)
             warnaLatar = colorResource(R.color.hijau_muda)
         }
-        "dipesan", "menunggu", "diproses" -> {
+        statusTrim.equals(StatusSepeda.DIPESAN, ignoreCase = true) ||
+                statusTrim.equals(StatusPenyewaan.MENUNGGU_KONFIRMASI, ignoreCase = true) ||
+                statusTrim.equals(StatusPenyewaan.MENUNGGU_PENGEMBALIAN, ignoreCase = true) ||
+                statusTrim.equals(StatusLaporan.DITINDAKLANJUTI, ignoreCase = true) -> {
             warnaTeks = colorResource(R.color.status_dipesan)
             warnaLatar = colorResource(R.color.kuning_muda)
         }
-        "perbaikan", "dibatalkan" -> {
+        statusTrim.equals(StatusLaporan.BARU, ignoreCase = true) ||
+                statusTrim.equals(StatusSepeda.PERBAIKAN, ignoreCase = true) ||
+                statusTrim.equals(StatusPenyewaan.DIBATALKAN, ignoreCase = true) -> {
             warnaTeks = colorResource(R.color.status_perbaikan)
             warnaLatar = colorResource(R.color.merah_muda)
         }
@@ -357,7 +369,11 @@ fun BarisFilterChipGowesKuy(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(daftarOpsi, key = { it.first ?: "semua" }) { (nilai, label) ->
-            val terpilih = nilaiTerpilih == nilai
+            val terpilih = if (nilaiTerpilih == null || nilai == null) {
+                nilaiTerpilih == nilai
+            } else {
+                nilaiTerpilih.trim().equals(nilai.trim(), ignoreCase = true)
+            }
             FilterChip(
                 selected = terpilih,
                 onClick = { onPilih(nilai) },
