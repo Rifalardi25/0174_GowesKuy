@@ -2,6 +2,9 @@ package com.example.goweskuy.modeldata
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 @Serializable
 data class DataPenyewaan(
@@ -105,4 +108,52 @@ fun DataPenyewaan.formatDurasi(): String {
         jam > 0 -> "$jam jam"
         else -> "$sisaMenit menit"
     }
+}
+
+fun formatWaktuWib(
+    rawTimestamp: String?,
+    tampilkanZona: Boolean = true
+): String {
+    val teks = rawTimestamp?.trim()
+    if (teks.isNullOrEmpty() || teks == "-") {
+        return "-"
+    }
+
+    if (teks.matches(Regex("""\d{2}-\d{2}-\d{4} \d{2}:\d{2}( WIB)?"""))) {
+        return if (tampilkanZona && !teks.endsWith("WIB")) "$teks WIB" else teks
+    }
+
+    val zonaWib = TimeZone.getTimeZone("Asia/Jakarta")
+    val zonaUtc = TimeZone.getTimeZone("UTC")
+    val localeId = Locale.forLanguageTag("id-ID")
+
+    val daftarPola = listOf(
+        "yyyy-MM-dd HH:mm:ss" to zonaWib,
+        "yyyy-MM-dd HH:mm" to zonaWib,
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to zonaUtc,
+        "yyyy-MM-dd'T'HH:mm:ss'Z'" to zonaUtc,
+        "yyyy-MM-dd'T'HH:mm:ss" to zonaWib,
+        "yyyy-MM-dd" to zonaWib
+    )
+
+    val formatterTujuan = SimpleDateFormat("dd-MM-yyyy HH:mm", localeId).apply {
+        timeZone = zonaWib
+    }
+
+    for ((pola, zonaSumber) in daftarPola) {
+        try {
+            val parser = SimpleDateFormat(pola, Locale.US).apply {
+                isLenient = false
+                timeZone = zonaSumber
+            }
+            val tanggal = parser.parse(teks)
+            if (tanggal != null) {
+                val hasil = formatterTujuan.format(tanggal)
+                return if (tampilkanZona) "$hasil WIB" else hasil
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    return teks
 }
