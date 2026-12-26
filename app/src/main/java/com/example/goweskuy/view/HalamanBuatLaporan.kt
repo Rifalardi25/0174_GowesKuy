@@ -5,8 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,14 +32,11 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PedalBike
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +72,6 @@ import com.example.goweskuy.viewmodel.PenyediaViewModel
 import com.example.goweskuy.viewmodel.StatusKirimLaporan
 import com.example.goweskuy.viewmodel.UiStateReferensiLaporan
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HalamanBuatLaporan(
     onNavigateBack: () -> Unit,
@@ -96,7 +90,6 @@ fun HalamanBuatLaporan(
 
     var tampilDialogSepeda by rememberSaveable { mutableStateOf(false) }
     var tampilDialogPenyewaan by rememberSaveable { mutableStateOf(false) }
-    var modeKendalaLainnya by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiStateReferensi) {
         if (uiStateReferensi is UiStateReferensiLaporan.Error && uiStateReferensi.isSesiBerakhir) {
@@ -112,7 +105,6 @@ fun HalamanBuatLaporan(
     LaunchedEffect(statusKirim) {
         when (statusKirim) {
             is StatusKirimLaporan.Sukses -> {
-                modeKendalaLainnya = false
                 Toast.makeText(context, statusKirim.pesan, Toast.LENGTH_SHORT).show()
                 viewModel.resetStatusKirim()
                 onLaporanTerkirim()
@@ -201,8 +193,10 @@ fun HalamanBuatLaporan(
                     val penyewaanTerpilih = daftarPenyewaanTerkait.firstOrNull {
                         it.penyewaanId == detail.penyewaanId
                     }
+                    val minKarakter = BuatLaporanViewModel.MIN_PANJANG_DESKRIPSI
+                    val maxKarakter = BuatLaporanViewModel.MAX_PANJANG_DESKRIPSI
                     val panjangDeskripsi = detail.deskripsi.trim().length
-                    val deskripsiKurang = detail.deskripsi.isNotEmpty() && panjangDeskripsi < 10
+                    val deskripsiKurang = detail.deskripsi.isNotEmpty() && panjangDeskripsi < minKarakter
 
                     Column(
                         modifier = Modifier
@@ -231,7 +225,7 @@ fun HalamanBuatLaporan(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Pilih unit sepeda yang bermasalah dan tuliskan kronologi atau titik kerusakan secara jelas agar petugas segera menindaklanjuti.",
+                                    text = "Pilih unit sepeda yang bermasalah dan tuliskan gejala kerusakan secara jelas (maksimal $maxKarakter karakter) agar petugas segera menindaklanjuti.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colorResource(R.color.teks_sekunder)
                                 )
@@ -330,105 +324,6 @@ fun HalamanBuatLaporan(
                                 HorizontalDivider(color = colorResource(R.color.garis_pembatas))
 
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "Jenis Kendala *",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colorResource(R.color.teks_utama)
-                                    )
-
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        BuatLaporanViewModel.OPSI_JENIS_KENDALA.forEach { opsi ->
-                                            val isOpsiLainnya = opsi.equals("Lainnya", ignoreCase = true)
-                                            val terpilih = if (isOpsiLainnya) {
-                                                modeKendalaLainnya
-                                            } else {
-                                                !modeKendalaLainnya && detail.jenisKendala == opsi
-                                            }
-
-                                            FilterChip(
-                                                selected = terpilih,
-                                                onClick = {
-                                                    if (!isMengirim) {
-                                                        if (isOpsiLainnya) {
-                                                            modeKendalaLainnya = true
-                                                            if (detail.jenisKendala in BuatLaporanViewModel.OPSI_JENIS_KENDALA) {
-                                                                viewModel.ubahJenisKendala("")
-                                                            }
-                                                        } else {
-                                                            modeKendalaLainnya = false
-                                                            viewModel.ubahJenisKendala(opsi)
-                                                        }
-                                                    }
-                                                },
-                                                enabled = !isMengirim,
-                                                label = {
-                                                    Text(
-                                                        text = opsi,
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = if (terpilih) {
-                                                            FontWeight.SemiBold
-                                                        } else {
-                                                            FontWeight.Normal
-                                                        }
-                                                    )
-                                                },
-                                                shape = RoundedCornerShape(50),
-                                                border = BorderStroke(
-                                                    width = 1.dp,
-                                                    color = if (terpilih) {
-                                                        colorResource(R.color.hijau_utama)
-                                                    } else {
-                                                        colorResource(R.color.garis_pembatas)
-                                                    }
-                                                ),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = colorResource(R.color.latar_kartu),
-                                                    labelColor = colorResource(R.color.teks_sekunder),
-                                                    selectedContainerColor = colorResource(R.color.hijau_muda),
-                                                    selectedLabelColor = colorResource(R.color.hijau_tua)
-                                                )
-                                            )
-                                        }
-                                    }
-
-                                    if (modeKendalaLainnya) {
-                                        OutlinedTextField(
-                                            value = detail.jenisKendala,
-                                            onValueChange = { viewModel.ubahJenisKendala(it) },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            enabled = !isMengirim,
-                                            label = { Text(text = "Tuliskan jenis kendala lainnya") },
-                                            placeholder = {
-                                                Text(
-                                                    text = "Contoh: Pedal patah atau bel tidak berbunyi",
-                                                    color = colorResource(R.color.teks_petunjuk)
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.ReportProblem,
-                                                    contentDescription = null,
-                                                    tint = colorResource(R.color.hijau_utama)
-                                                )
-                                            },
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
-                                            keyboardOptions = KeyboardOptions(
-                                                capitalization = KeyboardCapitalization.Sentences
-                                            ),
-                                            colors = warnaFieldGowesKuy()
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(color = colorResource(R.color.garis_pembatas))
-
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -441,15 +336,11 @@ fun HalamanBuatLaporan(
                                             color = colorResource(R.color.teks_utama)
                                         )
                                         Text(
-                                            text = if (panjangDeskripsi >= 10) {
-                                                "$panjangDeskripsi karakter"
-                                            } else {
-                                                "$panjangDeskripsi / 10 minimal"
-                                            },
+                                            text = "$panjangDeskripsi / $maxKarakter karakter",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = when {
-                                                panjangDeskripsi >= 10 -> colorResource(R.color.hijau_utama)
+                                                panjangDeskripsi >= minKarakter -> colorResource(R.color.hijau_utama)
                                                 deskripsiKurang -> colorResource(R.color.merah_marun)
                                                 else -> colorResource(R.color.teks_sekunder)
                                             }
@@ -464,16 +355,16 @@ fun HalamanBuatLaporan(
                                         isError = deskripsiKurang,
                                         placeholder = {
                                             Text(
-                                                text = "Jelaskan kondisi kerusakan, posisi sepeda, atau gejala yang dialami saat berkendara...",
+                                                text = "Contoh: Rem belakang terasa longgar dan rantai berbunyi saat dikayuh...",
                                                 color = colorResource(R.color.teks_petunjuk)
                                             )
                                         },
                                         supportingText = {
                                             Text(
                                                 text = if (deskripsiKurang) {
-                                                    "Tambahkan minimal ${10 - panjangDeskripsi} karakter lagi agar deskripsi jelas."
+                                                    "Tambahkan minimal ${minKarakter - panjangDeskripsi} karakter lagi agar deskripsi jelas."
                                                 } else {
-                                                    "Minimal 10 karakter agar petugas mudah menindaklanjuti."
+                                                    "Minimal $minKarakter karakter dan maksimal $maxKarakter karakter."
                                                 },
                                                 color = if (deskripsiKurang) {
                                                     colorResource(R.color.merah_marun)
@@ -647,8 +538,14 @@ private fun KartuPemilihSepeda(
                         )
                         BadgeStatusGowesKuy(status = sepedaTerpilih.statusSepeda)
                     }
+                    val infoSepeda = buildString {
+                        append(sepedaTerpilih.merk.ifBlank { "Sepeda Kampus" })
+                        if (!sepedaTerpilih.namaStasiun.isNullOrBlank()) {
+                            append(" • ${sepedaTerpilih.namaStasiun}")
+                        }
+                    }
                     Text(
-                        text = sepedaTerpilih.merk.ifBlank { "Sepeda Kampus" },
+                        text = infoSepeda,
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(R.color.teks_sekunder),
                         maxLines = 1,
@@ -662,7 +559,7 @@ private fun KartuPemilihSepeda(
                         color = colorResource(R.color.teks_utama)
                     )
                     Text(
-                        text = "Ketuk untuk mencari kode atau merk sepeda",
+                        text = "Ketuk untuk mencari kode, merk, atau stasiun sepeda",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorResource(R.color.teks_petunjuk)
                     )
@@ -794,7 +691,8 @@ private fun DialogPilihSepeda(
         } else {
             sepeda.kodeSepeda.lowercase().contains(query) ||
                     sepeda.merk.lowercase().contains(query) ||
-                    sepeda.statusSepeda.lowercase().contains(query)
+                    sepeda.statusSepeda.lowercase().contains(query) ||
+                    (sepeda.namaStasiun?.lowercase()?.contains(query) == true)
         }
     }
 
@@ -817,7 +715,7 @@ private fun DialogPilihSepeda(
                 KolomPencarianGowesKuy(
                     nilai = kataKunci,
                     onNilaiBerubah = { kataKunci = it },
-                    placeholder = "Cari kode, merk, atau status..."
+                    placeholder = "Cari kode, merk, stasiun, atau status..."
                 )
 
                 if (hasilFilter.isEmpty()) {
@@ -852,6 +750,12 @@ private fun DialogPilihSepeda(
                             key = { it.sepedaId }
                         ) { sepeda ->
                             val terpilih = sepeda.sepedaId == sepedaIdTerpilih
+                            val subInfo = buildString {
+                                append(sepeda.merk.ifBlank { "Sepeda Kampus" })
+                                if (!sepeda.namaStasiun.isNullOrBlank()) {
+                                    append(" • ${sepeda.namaStasiun}")
+                                }
+                            }
                             Surface(
                                 onClick = { onPilih(sepeda) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -890,7 +794,7 @@ private fun DialogPilihSepeda(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = sepeda.merk.ifBlank { "Sepeda Kampus" },
+                                            text = subInfo,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colorResource(R.color.teks_sekunder),
                                             maxLines = 1,
