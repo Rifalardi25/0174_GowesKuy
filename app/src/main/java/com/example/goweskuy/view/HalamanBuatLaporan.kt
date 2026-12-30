@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +83,7 @@ fun HalamanBuatLaporan(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val uiStateReferensi = viewModel.uiStateReferensi
     val uiStateLaporan = viewModel.uiStateLaporan
     val detail = uiStateLaporan.detailLaporan
@@ -125,7 +127,7 @@ fun HalamanBuatLaporan(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             TopBarGowesKuy(
@@ -257,7 +259,11 @@ fun HalamanBuatLaporan(
                                     KartuPemilihSepeda(
                                         sepedaTerpilih = sepedaTerpilih,
                                         enabled = !isMengirim,
-                                        onClick = { tampilDialogSepeda = true }
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            tampilDialogSepeda = true
+                                        }
                                     )
                                 }
 
@@ -315,7 +321,11 @@ fun HalamanBuatLaporan(
                                                 penyewaanTerpilih = penyewaanTerpilih,
                                                 jumlahOpsi = daftarPenyewaanTerkait.size,
                                                 enabled = !isMengirim,
-                                                onClick = { tampilDialogPenyewaan = true }
+                                                onClick = {
+                                                    focusManager.clearFocus()
+                                                    keyboardController?.hide()
+                                                    tampilDialogPenyewaan = true
+                                                }
                                             )
                                         }
                                     }
@@ -364,7 +374,7 @@ fun HalamanBuatLaporan(
                                                 text = if (deskripsiKurang) {
                                                     "Tambahkan minimal ${minKarakter - panjangDeskripsi} karakter lagi agar deskripsi jelas."
                                                 } else {
-                                                    "Minimal $minKarakter karakter dan maksimal $maxKarakter karakter."
+                                                    "Minimal $minKarakter karakter dan maksimal$maxKarakter karakter."
                                                 },
                                                 color = if (deskripsiKurang) {
                                                     colorResource(R.color.merah_marun)
@@ -388,6 +398,7 @@ fun HalamanBuatLaporan(
                         Button(
                             onClick = {
                                 focusManager.clearFocus()
+                                keyboardController?.hide()
                                 viewModel.kirimLaporan()
                             },
                             modifier = Modifier
@@ -708,8 +719,13 @@ private fun DialogPilihSepeda(
             )
         },
         text = {
+            val dialogFocusManager = LocalFocusManager.current
+            val dialogKeyboardController = LocalSoftwareKeyboardController.current
+
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tutupKeyboardSaatSentuhLuar(dialogFocusManager, dialogKeyboardController),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 KolomPencarianGowesKuy(
@@ -757,7 +773,11 @@ private fun DialogPilihSepeda(
                                 }
                             }
                             Surface(
-                                onClick = { onPilih(sepeda) },
+                                onClick = {
+                                    dialogFocusManager.clearFocus()
+                                    dialogKeyboardController?.hide()
+                                    onPilih(sepeda)
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (terpilih) {
@@ -818,7 +838,16 @@ private fun DialogPilihSepeda(
             }
         },
         confirmButton = {
-            TextButton(onClick = onTutup) {
+            val dialogFocusManager = LocalFocusManager.current
+            val dialogKeyboardController = LocalSoftwareKeyboardController.current
+
+            TextButton(
+                onClick = {
+                    dialogFocusManager.clearFocus()
+                    dialogKeyboardController?.hide()
+                    onTutup()
+                }
+            ) {
                 Text(
                     text = "Tutup",
                     color = colorResource(R.color.teks_sekunder)
