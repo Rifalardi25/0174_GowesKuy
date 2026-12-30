@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +69,8 @@ fun HalamanBerandaMahasiswa(
     viewModel: BerandaMahasiswaViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val uiState = viewModel.uiStateStasiun
     val sewaAktif = viewModel.sewaAktif
     var sudahPernahTampil by rememberSaveable { mutableStateOf(false) }
@@ -97,14 +101,22 @@ fun HalamanBerandaMahasiswa(
     )
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             HeaderGradasiGowesKuy(
                 subjudul = "Halo, ${viewModel.namaPengguna}",
                 judul = stringResource(DestinasiBerandaMahasiswa.titleRes),
-                onRefresh = { viewModel.muatDaftarStasiun(pakaiDelay = false) },
-                onProfilClick = onProfilClick
+                onRefresh = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    viewModel.muatDaftarStasiun(pakaiDelay = false)
+                },
+                onProfilClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    onProfilClick()
+                }
             ) {
                 KolomPencarianGowesKuy(
                     nilai = viewModel.kataKunciPencarian,
@@ -116,7 +128,11 @@ fun HalamanBerandaMahasiswa(
         bottomBar = {
             BottomNavMahasiswa(
                 ruteSaatIni = DestinasiBerandaMahasiswa.route,
-                onNavigasi = onNavigateTab
+                onNavigasi = { ruteTujuan ->
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    onNavigateTab(ruteTujuan)
+                }
             )
         }
     ) { innerPadding ->
@@ -128,7 +144,11 @@ fun HalamanBerandaMahasiswa(
             BarisFilterChipGowesKuy(
                 daftarOpsi = daftarFilterStatus,
                 nilaiTerpilih = viewModel.filterStatus,
-                onPilih = { viewModel.ubahFilterStatus(it) },
+                onPilih = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    viewModel.ubahFilterStatus(it)
+                },
                 modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
             )
 
@@ -167,6 +187,8 @@ fun HalamanBerandaMahasiswa(
                             },
                             teksTombol = if (adaFilterAktif) "Reset Pencarian" else "Muat Ulang",
                             onTombolClick = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
                                 if (adaFilterAktif) {
                                     viewModel.ubahKataKunci("")
                                     viewModel.ubahFilterStatus(null)
@@ -190,7 +212,11 @@ fun HalamanBerandaMahasiswa(
                                 item(key = "banner_sewa_aktif") {
                                     KartuSewaAktifMahasiswa(
                                         sewa = sewaAktif,
-                                        onClick = onLihatSewaAktif
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            onLihatSewaAktif()
+                                        }
                                     )
                                 }
                             }
@@ -212,6 +238,8 @@ fun HalamanBerandaMahasiswa(
                                             ikon = Icons.Rounded.SearchOff,
                                             teksTombol = "Reset Filter",
                                             onTombolClick = {
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
                                                 viewModel.ubahKataKunci("")
                                                 viewModel.ubahFilterStatus(null)
                                             },
@@ -255,7 +283,11 @@ fun HalamanBerandaMahasiswa(
                                 ) { stasiun ->
                                     KartuStasiunMahasiswa(
                                         stasiun = stasiun,
-                                        onClick = { onStasiunClick(stasiun.stasiunId) }
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            onStasiunClick(stasiun.stasiunId)
+                                        }
                                     )
                                 }
                             }
