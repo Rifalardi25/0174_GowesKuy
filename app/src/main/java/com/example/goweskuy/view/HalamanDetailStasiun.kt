@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +73,8 @@ fun HalamanDetailStasiun(
     viewModel: DetailStasiunViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val uiState = viewModel.uiStateDetail
     val statusPesan = viewModel.statusPesan
     val isSedangMemesan = statusPesan is StatusPesanSepeda.Loading
@@ -126,16 +130,22 @@ fun HalamanDetailStasiun(
         ?.firstOrNull { it.sepedaId == idSepedaKonfirmasi }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             TopBarGowesKuy(
                 judul = stringResource(DestinasiDetailStasiun.titleRes),
                 canNavigateBack = true,
-                onNavigateBack = onNavigateBack,
+                onNavigateBack = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    onNavigateBack()
+                },
                 actions = {
                     IconButton(
                         onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
                             viewModel.resetStatusPesan()
                             viewModel.muatDetailStasiun()
                         },
@@ -256,7 +266,11 @@ fun HalamanDetailStasiun(
                             BarisFilterChipGowesKuy(
                                 daftarOpsi = daftarFilterSepeda,
                                 nilaiTerpilih = viewModel.filterStatusSepeda,
-                                onPilih = { viewModel.ubahFilterStatusSepeda(it) },
+                                onPilih = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    viewModel.ubahFilterStatusSepeda(it)
+                                },
                                 contentPadding = PaddingValues(0.dp)
                             )
                         }
@@ -291,6 +305,8 @@ fun HalamanDetailStasiun(
                                     teksTombol = if (adaFilter) "Reset Filter" else null,
                                     onTombolClick = if (adaFilter) {
                                         {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
                                             viewModel.ubahKataKunci("")
                                             viewModel.ubahFilterStatusSepeda(null)
                                         }
@@ -313,6 +329,8 @@ fun HalamanDetailStasiun(
                                 isUnitIniDiproses = isSedangMemesan &&
                                         idSepedaDiproses == sepeda.sepedaId,
                                 onPesanClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
                                     viewModel.resetStatusPesan()
                                     idSepedaKonfirmasi = sepeda.sepedaId
                                 }
