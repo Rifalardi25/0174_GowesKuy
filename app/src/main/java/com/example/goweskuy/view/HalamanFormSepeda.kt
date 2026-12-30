@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,7 @@ fun HalamanFormSepeda(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val isModeEdit = viewModel.isModeEdit
     val uiStateMuat = viewModel.uiStateMuat
     val daftarStasiun = viewModel.daftarStasiun
@@ -143,7 +145,7 @@ fun HalamanFormSepeda(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             TopBarGowesKuy(
@@ -357,7 +359,10 @@ fun HalamanFormSepeda(
                                         imeAction = ImeAction.Done
                                     ),
                                     keyboardActions = KeyboardActions(
-                                        onDone = { focusManager.clearFocus() }
+                                        onDone = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                        }
                                     ),
                                     colors = warnaFieldGowesKuy()
                                 )
@@ -379,6 +384,7 @@ fun HalamanFormSepeda(
                                         isTerkunci = isStatusTerkunci,
                                         onClick = {
                                             focusManager.clearFocus()
+                                            keyboardController?.hide()
                                             tampilDialogStasiun = true
                                         }
                                     )
@@ -433,6 +439,7 @@ fun HalamanFormSepeda(
                         Button(
                             onClick = {
                                 focusManager.clearFocus()
+                                keyboardController?.hide()
                                 viewModel.simpanSepeda()
                             },
                             modifier = Modifier
@@ -819,8 +826,13 @@ private fun DialogPilihStasiunForm(
             )
         },
         text = {
+            val dialogFocusManager = LocalFocusManager.current
+            val dialogKeyboardController = LocalSoftwareKeyboardController.current
+
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tutupKeyboardSaatSentuhLuar(dialogFocusManager, dialogKeyboardController),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 KolomPencarianGowesKuy(
@@ -868,6 +880,8 @@ private fun DialogPilihStasiunForm(
                             Surface(
                                 onClick = {
                                     if (bisaDipilih) {
+                                        dialogFocusManager.clearFocus()
+                                        dialogKeyboardController?.hide()
                                         onPilih(stasiun)
                                     }
                                 },
@@ -952,7 +966,16 @@ private fun DialogPilihStasiunForm(
             }
         },
         confirmButton = {
-            TextButton(onClick = onTutup) {
+            val dialogFocusManager = LocalFocusManager.current
+            val dialogKeyboardController = LocalSoftwareKeyboardController.current
+
+            TextButton(
+                onClick = {
+                    dialogFocusManager.clearFocus()
+                    dialogKeyboardController?.hide()
+                    onTutup()
+                }
+            ) {
                 Text(
                     text = "Tutup",
                     color = colorResource(R.color.teks_sekunder)
