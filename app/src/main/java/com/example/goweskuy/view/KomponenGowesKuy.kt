@@ -80,6 +80,10 @@ import com.example.goweskuy.uicontroller.route.DestinasiLaporanMahasiswa
 import com.example.goweskuy.uicontroller.route.DestinasiLaporanSatpam
 import com.example.goweskuy.uicontroller.route.DestinasiRiwayatMahasiswa
 import com.example.goweskuy.uicontroller.route.DestinasiTransaksiSatpam
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.SoftwareKeyboardController
 
 private data class ItemNavigasiBawah(
     val route: String,
@@ -803,3 +807,15 @@ fun warnaFieldGowesKuy(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     unfocusedTextColor = colorResource(R.color.teks_utama),
     cursorColor = colorResource(R.color.hijau_utama)
 )
+
+fun Modifier.tutupKeyboardSaatSentuhLuar(
+    focusManager: FocusManager,
+    keyboardController: SoftwareKeyboardController? = null
+): Modifier = this.pointerInput(focusManager, keyboardController) {
+    detectTapGestures(
+        onTap = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    )
+}
