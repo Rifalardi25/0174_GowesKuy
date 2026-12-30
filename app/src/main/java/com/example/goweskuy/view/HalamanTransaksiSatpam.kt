@@ -55,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +87,12 @@ fun HalamanTransaksiSatpam(
     viewModel: TransaksiSatpamViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val sembunyikanKeyboard: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
     val uiState = viewModel.uiStateTransaksi
     val ringkasan = viewModel.ringkasanTransaksi
     val statusAksi = viewModel.statusAksi
@@ -159,17 +167,21 @@ fun HalamanTransaksiSatpam(
         ?.firstOrNull { it.penyewaanId == idTolakKonfirmasi }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             HeaderGradasiGowesKuy(
                 subjudul = "Verifikasi Operasional",
                 judul = stringResource(DestinasiTransaksiSatpam.titleRes),
                 onRefresh = {
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.muatDataTransaksi()
                 },
-                onProfilClick = onProfilClick
+                onProfilClick = {
+                    sembunyikanKeyboard()
+                    onProfilClick()
+                }
             ) {
                 KolomPencarianGowesKuy(
                     nilai = viewModel.kataKunciPencarian,
@@ -181,7 +193,10 @@ fun HalamanTransaksiSatpam(
         bottomBar = {
             BottomNavSatpam(
                 ruteSaatIni = DestinasiTransaksiSatpam.route,
-                onNavigasi = onNavigateTab
+                onNavigasi = { ruteTujuan ->
+                    sembunyikanKeyboard()
+                    onNavigateTab(ruteTujuan)
+                }
             )
         }
     ) { innerPadding ->
@@ -199,6 +214,7 @@ fun HalamanTransaksiSatpam(
                 daftarOpsi = daftarFilterStatus,
                 nilaiTerpilih = viewModel.filterStatus,
                 onPilih = {
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.ubahFilterStatus(it)
                 },
@@ -213,7 +229,10 @@ fun HalamanTransaksiSatpam(
                 is UiStateTransaksiSatpam.Error -> {
                     TampilanErrorGowesKuy(
                         pesan = uiState.pesan,
-                        onCobaLagi = { viewModel.muatDataTransaksi() }
+                        onCobaLagi = {
+                            sembunyikanKeyboard()
+                            viewModel.muatDataTransaksi()
+                        }
                     )
                 }
 
@@ -240,6 +259,7 @@ fun HalamanTransaksiSatpam(
                             },
                             teksTombol = if (adaFilter) "Reset Filter" else "Muat Ulang",
                             onTombolClick = {
+                                sembunyikanKeyboard()
                                 if (adaFilter) {
                                     viewModel.ubahKataKunci("")
                                     viewModel.ubahFilterStatus(null)
@@ -317,14 +337,17 @@ fun HalamanTransaksiSatpam(
                                     isKartuIniDiproses = isSedangAksi &&
                                             idTransaksiDiproses == penyewaan.penyewaanId,
                                     onKonfirmasiAmbilClick = {
+                                        sembunyikanKeyboard()
                                         viewModel.resetStatusAksi()
                                         idKonfirmasiAmbil = penyewaan.penyewaanId
                                     },
                                     onTolakPesananClick = {
+                                        sembunyikanKeyboard()
                                         viewModel.resetStatusAksi()
                                         idTolakKonfirmasi = penyewaan.penyewaanId
                                     },
                                     onKonfirmasiKembaliClick = {
+                                        sembunyikanKeyboard()
                                         viewModel.resetStatusAksi()
                                         viewModel.bukaDialogPengembalian(penyewaan)
                                     }
