@@ -357,8 +357,10 @@ private fun BarisInfoProfil(
 }
 
 private fun ambilInisialNama(nama: String): String {
-    val potongan = nama.trim()
-        .split(" ")
+    val namaBersih = nama.replace(Regex("""\([^)]*\)"""), " ")
+    val potongan = namaBersih.trim()
+        .split(Regex("""\s+"""))
+        .map { it.filter { karakter -> karakter.isLetterOrDigit() } }
         .filter { it.isNotBlank() }
     return when {
         potongan.isEmpty() -> "GK"
