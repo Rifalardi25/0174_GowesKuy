@@ -57,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +86,12 @@ fun HalamanLaporanSatpam(
     viewModel: LaporanSatpamViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val sembunyikanKeyboard: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
     val uiState = viewModel.uiStateLaporan
     val ringkasan = viewModel.ringkasanLaporan
     val laporanDipilih = viewModel.laporanDipilih
@@ -146,17 +154,21 @@ fun HalamanLaporanSatpam(
     )
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             HeaderGradasiGowesKuy(
                 subjudul = "Tindak Lanjut Armada",
                 judul = stringResource(DestinasiLaporanSatpam.titleRes),
                 onRefresh = {
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.muatDataLaporan()
                 },
-                onProfilClick = onProfilClick
+                onProfilClick = {
+                    sembunyikanKeyboard()
+                    onProfilClick()
+                }
             ) {
                 KolomPencarianGowesKuy(
                     nilai = viewModel.kataKunciPencarian,
@@ -168,7 +180,10 @@ fun HalamanLaporanSatpam(
         bottomBar = {
             BottomNavSatpam(
                 ruteSaatIni = DestinasiLaporanSatpam.route,
-                onNavigasi = onNavigateTab
+                onNavigasi = { ruteTujuan ->
+                    sembunyikanKeyboard()
+                    onNavigateTab(ruteTujuan)
+                }
             )
         }
     ) { innerPadding ->
@@ -186,6 +201,7 @@ fun HalamanLaporanSatpam(
                 daftarOpsi = daftarFilterStatus,
                 nilaiTerpilih = viewModel.filterStatus,
                 onPilih = {
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.ubahFilterStatus(it)
                 },
@@ -200,7 +216,10 @@ fun HalamanLaporanSatpam(
                 is UiStateLaporanSatpam.Error -> {
                     TampilanErrorGowesKuy(
                         pesan = uiState.pesan,
-                        onCobaLagi = { viewModel.muatDataLaporan() }
+                        onCobaLagi = {
+                            sembunyikanKeyboard()
+                            viewModel.muatDataLaporan()
+                        }
                     )
                 }
 
@@ -227,6 +246,7 @@ fun HalamanLaporanSatpam(
                             },
                             teksTombol = if (adaFilter) "Reset Filter" else "Muat Ulang",
                             onTombolClick = {
+                                sembunyikanKeyboard()
                                 if (adaFilter) {
                                     viewModel.ubahKataKunci("")
                                     viewModel.ubahFilterStatus(null)
@@ -303,9 +323,11 @@ fun HalamanLaporanSatpam(
                                     isKartuIniDiproses = isSedangAksi &&
                                             idLaporanDiproses == laporan.laporanId,
                                     onDetailClick = {
+                                        sembunyikanKeyboard()
                                         viewModel.pilihLaporanUntukDetail(laporan)
                                     },
                                     onUbahStatusCepat = { statusBaru ->
+                                        sembunyikanKeyboard()
                                         viewModel.resetStatusAksi()
                                         idLaporanDiproses = laporan.laporanId
                                         viewModel.ubahStatusLaporan(
