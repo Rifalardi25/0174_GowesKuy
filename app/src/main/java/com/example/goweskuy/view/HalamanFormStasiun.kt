@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +73,7 @@ fun HalamanFormStasiun(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val isModeEdit = viewModel.isModeEdit
     val uiStateMuat = viewModel.uiStateMuat
     val uiStateStasiun = viewModel.uiStateStasiun
@@ -113,7 +115,7 @@ fun HalamanFormStasiun(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             TopBarGowesKuy(
@@ -366,7 +368,10 @@ fun HalamanFormStasiun(
                                     imeAction = ImeAction.Done
                                 ),
                                 keyboardActions = KeyboardActions(
-                                    onDone = { focusManager.clearFocus() }
+                                    onDone = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    }
                                 ),
                                 colors = warnaFieldGowesKuy()
                             )
@@ -406,6 +411,7 @@ fun HalamanFormStasiun(
                     Button(
                         onClick = {
                             focusManager.clearFocus()
+                            keyboardController?.hide()
                             viewModel.simpanStasiun()
                         },
                         modifier = Modifier
