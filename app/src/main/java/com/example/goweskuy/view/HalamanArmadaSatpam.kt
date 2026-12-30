@@ -59,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +93,12 @@ fun HalamanArmadaSatpam(
     viewModel: ArmadaSatpamViewModel = viewModel(factory = PenyediaViewModel.Factory)
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val sembunyikanKeyboard: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
     val uiState = viewModel.uiStateArmada
     val tabAktif = viewModel.tabAktif
     val ringkasan = viewModel.ringkasanArmada
@@ -196,17 +204,21 @@ fun HalamanArmadaSatpam(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             HeaderGradasiGowesKuy(
                 subjudul = "Petugas, ${viewModel.namaPetugas}",
                 judul = stringResource(DestinasiArmadaSatpam.titleRes),
                 onRefresh = {
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.muatDataArmada(pakaiDelay = false)
                 },
-                onProfilClick = onProfilClick
+                onProfilClick = {
+                    sembunyikanKeyboard()
+                    onProfilClick()
+                }
             ) {
                 KolomPencarianGowesKuy(
                     nilai = viewModel.kataKunciPencarian,
@@ -222,13 +234,17 @@ fun HalamanArmadaSatpam(
         bottomBar = {
             BottomNavSatpam(
                 ruteSaatIni = DestinasiArmadaSatpam.route,
-                onNavigasi = onNavigateTab
+                onNavigasi = { ruteTujuan ->
+                    sembunyikanKeyboard()
+                    onNavigateTab(ruteTujuan)
+                }
             )
         },
         floatingActionButton = {
             if (tampilkanFab) {
                 ExtendedFloatingActionButton(
                     onClick = {
+                        sembunyikanKeyboard()
                         viewModel.resetStatusAksi()
                         if (tabAktif == TabArmadaSatpam.STASIUN) {
                             onTambahStasiunClick()
@@ -273,6 +289,7 @@ fun HalamanArmadaSatpam(
                 tabAktif = tabAktif,
                 ringkasan = ringkasan,
                 onPilihTab = { tabBaru ->
+                    sembunyikanKeyboard()
                     viewModel.resetStatusAksi()
                     viewModel.ubahTabAktif(tabBaru)
                 },
@@ -284,6 +301,7 @@ fun HalamanArmadaSatpam(
                     daftarOpsi = daftarFilterStatusStasiun,
                     nilaiTerpilih = viewModel.filterStatusStasiun,
                     onPilih = {
+                        sembunyikanKeyboard()
                         viewModel.resetStatusAksi()
                         viewModel.ubahFilterStatusStasiun(it)
                     },
@@ -294,6 +312,7 @@ fun HalamanArmadaSatpam(
                     daftarOpsi = daftarFilterStatusSepeda,
                     nilaiTerpilih = viewModel.filterStatusSepeda,
                     onPilih = {
+                        sembunyikanKeyboard()
                         viewModel.resetStatusAksi()
                         viewModel.ubahFilterStatusSepeda(it)
                     },
@@ -304,8 +323,12 @@ fun HalamanArmadaSatpam(
                     namaStasiunTerpilih = stasiunFilterTerpilih?.namaStasiun,
                     adaFilterStasiun = viewModel.filterStasiunIdSepeda != null,
                     enabled = dataSukses != null && !isSedangAksi,
-                    onPilihStasiunClick = { tampilDialogFilterStasiun = true },
+                    onPilihStasiunClick = {
+                        sembunyikanKeyboard()
+                        tampilDialogFilterStasiun = true
+                    },
                     onResetStasiunClick = {
+                        sembunyikanKeyboard()
                         viewModel.resetStatusAksi()
                         viewModel.ubahFilterStasiunSepeda(null)
                     },
@@ -327,7 +350,10 @@ fun HalamanArmadaSatpam(
                 is UiStateArmadaSatpam.Error -> {
                     TampilanErrorGowesKuy(
                         pesan = uiState.pesan,
-                        onCobaLagi = { viewModel.muatDataArmada(pakaiDelay = false) }
+                        onCobaLagi = {
+                            sembunyikanKeyboard()
+                            viewModel.muatDataArmada(pakaiDelay = false)
+                        }
                     )
                 }
 
@@ -356,6 +382,7 @@ fun HalamanArmadaSatpam(
                                     },
                                     teksTombol = if (adaFilter) "Reset Filter" else "Tambah Stasiun",
                                     onTombolClick = {
+                                        sembunyikanKeyboard()
                                         if (adaFilter) {
                                             viewModel.ubahKataKunci("")
                                             viewModel.ubahFilterStatusStasiun(null)
@@ -420,15 +447,18 @@ fun HalamanArmadaSatpam(
                                             isKartuIniDiproses = isSedangAksi &&
                                                     idStasiunDiproses == stasiun.stasiunId,
                                             onLihatUnitClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 viewModel.ubahTabAktif(TabArmadaSatpam.SEPEDA)
                                                 viewModel.ubahFilterStasiunSepeda(stasiun.stasiunId)
                                             },
                                             onEditClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 onEditStasiunClick(stasiun.stasiunId)
                                             },
                                             onHapusClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 idStasiunHapus = stasiun.stasiunId
                                             }
@@ -462,6 +492,7 @@ fun HalamanArmadaSatpam(
                                     },
                                     teksTombol = if (adaFilter) "Reset Filter" else "Tambah Sepeda",
                                     onTombolClick = {
+                                        sembunyikanKeyboard()
                                         if (adaFilter) {
                                             viewModel.ubahKataKunci("")
                                             viewModel.ubahFilterStatusSepeda(null)
@@ -527,14 +558,17 @@ fun HalamanArmadaSatpam(
                                             isKartuIniDiproses = isSedangAksi &&
                                                     idSepedaDiproses == sepeda.sepedaId,
                                             onUbahStatusClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 idSepedaUbahStatus = sepeda.sepedaId
                                             },
                                             onEditClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 onEditSepedaClick(sepeda.sepedaId)
                                             },
                                             onHapusClick = {
+                                                sembunyikanKeyboard()
                                                 viewModel.resetStatusAksi()
                                                 idSepedaHapus = sepeda.sepedaId
                                             }
