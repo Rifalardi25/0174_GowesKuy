@@ -138,8 +138,16 @@ class AuthViewModel(
         val konfirmasi = uiStateRegister.konfirmasiKataSandi
 
         when {
+            nim.isEmpty() -> {
+                statusAksi = StatusAksiAuth.Error("NIM wajib diisi.")
+                return
+            }
+            !nim.all { it in '0'..'9' } -> {
+                statusAksi = StatusAksiAuth.Error("NIM mahasiswa hanya boleh berisi angka.")
+                return
+            }
             nim.length < 5 -> {
-                statusAksi = StatusAksiAuth.Error("NIM minimal terdiri dari 5 karakter.")
+                statusAksi = StatusAksiAuth.Error("NIM minimal terdiri dari 5 digit angka.")
                 return
             }
             namaLengkap.length < 3 -> {
@@ -197,7 +205,9 @@ class AuthViewModel(
         kataSandi: String,
         konfirmasiKataSandi: String
     ): Boolean {
-        return nim.trim().length >= 5 &&
+        val nimTrim = nim.trim()
+        return nimTrim.length >= 5 &&
+                nimTrim.all { it in '0'..'9' } &&
                 namaLengkap.trim().length >= 3 &&
                 kataSandi.length >= 6 &&
                 kataSandi == konfirmasiKataSandi
