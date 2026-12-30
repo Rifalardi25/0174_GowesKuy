@@ -79,8 +79,14 @@ fun HalamanRegister(
     var sandiTerlihat by rememberSaveable { mutableStateOf(false) }
     var konfirmasiTerlihat by rememberSaveable { mutableStateOf(false) }
 
+    val nimTrim = uiState.nim.trim()
+    val nimBukanAngka = nimTrim.isNotEmpty() && !nimTrim.all { it.isDigit() }
+    val nimTerlaluPendek = nimTrim.isNotEmpty() && !nimBukanAngka && nimTrim.length < 5
+    val nimError = nimBukanAngka || nimTerlaluPendek
+
     val konfirmasiTidakCocok = uiState.konfirmasiKataSandi.isNotEmpty() &&
             uiState.kataSandi != uiState.konfirmasiKataSandi
+    val formRegisterValid = uiState.isEntryValid && !nimError
 
     LaunchedEffect(statusAksi) {
         if (statusAksi is StatusAksiAuth.SuksesRegister) {
@@ -146,23 +152,47 @@ fun HalamanRegister(
                         onValueChange = { viewModel.updateRegisterState(nim = it) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !isLoading,
+                        isError = nimError,
                         label = { Text(text = "NIM Mahasiswa") },
                         placeholder = {
                             Text(
-                                text = "Minimal 5 karakter",
+                                text = "Contoh: 20240140174",
                                 color = colorResource(R.color.teks_petunjuk)
                             )
+                        },
+                        supportingText = {
+                            when {
+                                nimBukanAngka -> Text(
+                                    text = "NIM hanya boleh berisi angka.",
+                                    color = colorResource(R.color.merah_marun)
+                                )
+                                nimTerlaluPendek -> Text(
+                                    text = "NIM minimal 5 digit angka.",
+                                    color = colorResource(R.color.merah_marun)
+                                )
+                                else -> Text(
+                                    text = "Hanya angka, minimal 5 digit",
+                                    color = colorResource(R.color.teks_sekunder)
+                                )
+                            }
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Badge,
                                 contentDescription = null,
-                                tint = colorResource(R.color.hijau_utama)
+                                tint = if (nimError) {
+                                    colorResource(R.color.merah_marun)
+                                } else {
+                                    colorResource(R.color.hijau_utama)
+                                }
                             )
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Next
+                        ),
                         keyboardActions = KeyboardActions(
                             onNext = { focusManager.moveFocus(FocusDirection.Down) }
                         ),
@@ -315,7 +345,7 @@ fun HalamanRegister(
                             onDone = {
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
-                                if (uiState.isEntryValid && !isLoading) {
+                                if (formRegisterValid && !isLoading) {
                                     viewModel.register()
                                 }
                             }
@@ -334,7 +364,7 @@ fun HalamanRegister(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        enabled = uiState.isEntryValid && !isLoading,
+                        enabled = formRegisterValid && !isLoading,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colorResource(R.color.hijau_utama),
