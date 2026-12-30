@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +72,7 @@ fun HalamanRegister(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val uiState = viewModel.uiStateRegister
     val statusAksi = viewModel.statusAksi
     val isLoading = statusAksi is StatusAksiAuth.Loading
@@ -89,7 +91,7 @@ fun HalamanRegister(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.tutupKeyboardSaatSentuhLuar(focusManager, keyboardController),
         containerColor = colorResource(R.color.latar_krem),
         topBar = {
             TopBarGowesKuy(
@@ -312,7 +314,10 @@ fun HalamanRegister(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 focusManager.clearFocus()
-                                viewModel.register()
+                                keyboardController?.hide()
+                                if (uiState.isEntryValid && !isLoading) {
+                                    viewModel.register()
+                                }
                             }
                         ),
                         colors = warnaFieldGowesKuy()
@@ -323,6 +328,7 @@ fun HalamanRegister(
                     Button(
                         onClick = {
                             focusManager.clearFocus()
+                            keyboardController?.hide()
                             viewModel.register()
                         },
                         modifier = Modifier
