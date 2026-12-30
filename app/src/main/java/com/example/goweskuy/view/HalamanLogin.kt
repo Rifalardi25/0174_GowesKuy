@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +77,7 @@ fun HalamanLogin(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val uiState = viewModel.uiStateLogin
     val statusAksi = viewModel.statusAksi
     val isLoading = statusAksi is StatusAksiAuth.Loading
@@ -102,6 +104,7 @@ fun HalamanLogin(
         modifier = modifier
             .fillMaxSize()
             .background(colorResource(R.color.latar_krem))
+            .tutupKeyboardSaatSentuhLuar(focusManager, keyboardController)
             .verticalScroll(rememberScrollState())
             .imePadding()
             .navigationBarsPadding()
@@ -253,7 +256,10 @@ fun HalamanLogin(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 focusManager.clearFocus()
-                                viewModel.login()
+                                keyboardController?.hide()
+                                if (uiState.isEntryValid && !isLoading) {
+                                    viewModel.login()
+                                }
                             }
                         ),
                         colors = warnaFieldGowesKuy()
@@ -264,6 +270,7 @@ fun HalamanLogin(
                     Button(
                         onClick = {
                             focusManager.clearFocus()
+                            keyboardController?.hide()
                             viewModel.login()
                         },
                         modifier = Modifier
